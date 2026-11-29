@@ -59,6 +59,8 @@ import { getApiBase } from "@/lib/apiConfig";
 const API_BASE = getApiBase();
 
 import { ADMIN_GROUPS, ADMIN_MODULES } from "@/data/adminModules";
+import { StoreInventoryManagement } from "./StoreInventoryManagement";
+import { PujaBookingManagement } from "./PujaBookingManagement";
 
 // High-Fidelity Default Fallback Data
 const DEMO_DASHBOARD_METRICS = {
@@ -2141,25 +2143,11 @@ function AdminDashboardInner({ initialTab }: { initialTab?: string }) {
           )}
 
           {activeId === "puja-management" && (
-            <div style={{ display: "grid", gap: "1rem" }}>
-              <h3 className="serif-heading" style={{ fontSize: "1.2rem", margin: 0 }}>Puja &amp; Pandit Marketplace Management</h3>
-              <div style={{ backgroundColor: "#FFFFFF", padding: "1rem", borderRadius: "8px" }}>
-                <p style={{ fontSize: "0.85rem", color: "var(--ink-muted)" }}>
-                  Manage temple ritual catalogs, purohit assignments, sankalp records, and video completion certificates for devotees.
-                </p>
-              </div>
-            </div>
+            <PujaBookingManagement />
           )}
 
           {activeId === "store-management" && (
-            <div style={{ display: "grid", gap: "1rem" }}>
-              <h3 className="serif-heading" style={{ fontSize: "1.2rem", margin: 0 }}>Astro Store Inventory &amp; Shipping</h3>
-              <div style={{ backgroundColor: "#FFFFFF", padding: "1rem", borderRadius: "8px" }}>
-                <p style={{ fontSize: "0.85rem", color: "var(--ink-muted)" }}>
-                  Certified Jyotish gemstones, laboratory certificate verification, warehouse stock tracking, and AWB shipping manifests.
-                </p>
-              </div>
-            </div>
+            <StoreInventoryManagement />
           )}
 
           {activeId === "marketing-management" && (

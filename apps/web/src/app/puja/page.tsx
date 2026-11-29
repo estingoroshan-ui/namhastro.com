@@ -4,6 +4,9 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { getApiBase } from "@/lib/apiConfig";
+
+const API_BASE = getApiBase();
 import {
   Flame,
   Calendar,
@@ -212,9 +215,20 @@ export default function PujaMarketplacePage() {
 
   // Fetch live categories and services if backend is responsive
   useEffect(() => {
+    // 1. Immediately hydrate puja services from localStorage if available
+    try {
+      const localServices = localStorage.getItem("namh_puja_services");
+      if (localServices) {
+        const parsed = JSON.parse(localServices);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setServices(parsed);
+        }
+      }
+    } catch {}
+
     async function loadData() {
       try {
-        const catRes = await fetch("http://127.0.0.1:4000/api/v1/puja/categories");
+        const catRes = await fetch(`${API_BASE}/api/v1/puja/categories`);
         if (catRes.ok) {
           const data = await catRes.json();
           if (data.success && data.data && data.data.length > 0) {
@@ -222,11 +236,14 @@ export default function PujaMarketplacePage() {
           }
         }
 
-        const srvRes = await fetch("http://127.0.0.1:4000/api/v1/puja/services");
+        const srvRes = await fetch(`${API_BASE}/api/v1/puja/services`);
         if (srvRes.ok) {
           const sData = await srvRes.json();
           if (sData.success && sData.data && sData.data.items && sData.data.items.length > 0) {
             setServices(sData.data.items);
+            try {
+              localStorage.setItem("namh_puja_services", JSON.stringify(sData.data.items));
+            } catch {}
           }
         }
       } catch (e) {
@@ -279,36 +296,45 @@ export default function PujaMarketplacePage() {
     const mockRef = `NA-PUJA-${dateStr}-${randomSuffix}`;
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("namh_access_token") : null;
-      if (token && selectedService) {
-        const res = await fetch("http://127.0.0.1:4000/api/v1/puja/bookings", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            pujaServiceId: selectedService.id,
-            packageId: selectedPackage?.id,
-            scheduledDate: scheduledDate || new Date(Date.now() + 86400000).toISOString(),
-            timeSlot,
-            sankalpName: devoteeName,
-            gotra: gotra || "Kashyapa",
-            birthDetails: { nakshatra, rashi },
-            sankalpWish,
-            isLiveOnline,
-            participants: [{ fullName: devoteeName, relationship: "Self", gotra }],
-            addOnIds: selectedAddOns
-          })
-        });
+      const newBookingObj = {
+        bookingNumber: mockRef,
+        devoteeName: devoteeName,
+        phone: shippingAddress.phone || "+919988776655",
+        pujaServiceName: selectedService?.name || "Vedic Puja",
+        pujaServiceId: selectedService?.id || "srv-01",
+        scheduledDate: scheduledDate || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+        timeSlot: timeSlot,
+        gotra: gotra || "Kashyapa",
+        rashi: rashi || "Mesh",
+        nakshatra: nakshatra || "Ashwini",
+        mode: (isLiveOnline ? "ONLINE_LIVE" : "TEMPLE_VISIT") as "ONLINE_LIVE" | "TEMPLE_VISIT",
+        panditAssigned: "Acharya Ramanand Shastri",
+        amountInr: totalInr.toFixed(2),
+        status: "CONFIRMED" as const,
+        createdAt: new Date().toISOString()
+      };
 
-        if (res.ok) {
+      try {
+        const localList = localStorage.getItem("namh_puja_bookings");
+        const parsedList = localList ? JSON.parse(localList) : [];
+        parsedList.unshift(newBookingObj);
+        localStorage.setItem("namh_puja_bookings", JSON.stringify(parsedList));
+      } catch {}
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/puja/bookings`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newBookingObj)
+        }).catch(() => null);
+
+        if (res && res.ok) {
           const bData = await res.json();
-          setBookingConfirmed(bData.data);
+          setBookingConfirmed(bData.data || newBookingObj);
           setIsSubmitting(false);
           return;
         }
-      }
+      } catch {}
 
       // Offline / Demo fallback confirmation
       setBookingConfirmed({
@@ -407,6 +433,26 @@ export default function PujaMarketplacePage() {
           >
             Participate in authentic Vedic rituals performed by verified senior priests from holy pilgrimage shrines including Kashi Vishwanath, Ujjain Mahakal, Haridwar, and Trimbakeshwar. Receive personalized Sankalp with live Agora video stream and consecrated Prasad at your doorstep.
           </p>
+
+          {/* Quick Admin Setup Navigation */}
+          <div style={{ marginBottom: "1.25rem", display: "flex", justifyContent: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <Link
+              href="/admin?tab=puja-management"
+              className="btn btn-gold btn-sm"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.45rem",
+                textDecoration: "none",
+                fontSize: "0.82rem",
+                fontWeight: 700,
+                padding: "0.4rem 0.9rem",
+                borderRadius: "9999px"
+              }}
+            >
+              <Flame size={14} /> ⚡ Manage Puja Catalog &amp; Devotee Bookings (Admin Setup)
+            </Link>
+          </div>
 
           {/* Quick Search & Mode Bar */}
           <div

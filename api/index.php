@@ -578,6 +578,453 @@ if (strpos($path, 'wallet/recharge/verify') === 0 && $method === 'POST') {
     exit();
 }
 
+// -------------------------------------------------------------
+// 8. Astro Store Products & Inventory (store/products)
+// -------------------------------------------------------------
+if (strpos($path, 'store/categories') === 0 && $method === 'GET') {
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            ['id' => 'pcat-1', 'name' => 'Rudraksha', 'slug' => 'rudraksha', 'description' => 'Authentic Nepali & Indonesian beads'],
+            ['id' => 'pcat-2', 'name' => 'Gemstones', 'slug' => 'gemstones', 'description' => 'Govt Lab-certified Jyotish gemstones'],
+            ['id' => 'pcat-3', 'name' => 'Gemstone Rings', 'slug' => 'gemstone-rings', 'description' => 'Pure silver & gold planetary rings'],
+            ['id' => 'pcat-4', 'name' => 'Spiritual Bracelets', 'slug' => 'spiritual-bracelets', 'description' => 'Healing crystal wrist energy malas'],
+            ['id' => 'pcat-5', 'name' => 'Rudraksha Mala', 'slug' => 'rudraksha-mala', 'description' => '108+1 japa & meditation malas'],
+            ['id' => 'pcat-6', 'name' => 'Crystal Products', 'slug' => 'crystal-products', 'description' => 'Sphatik, amethyst & quartz pyamids'],
+            ['id' => 'pcat-7', 'name' => 'Yantra', 'slug' => 'yantra', 'description' => 'Sacred copper & gold geometrical plates'],
+            ['id' => 'pcat-8', 'name' => 'Kavach', 'slug' => 'kavach', 'description' => 'Protective talismans and energized pendants'],
+            ['id' => 'pcat-9', 'name' => 'Puja Samagri', 'slug' => 'puja-samagri', 'description' => 'Pure cow ghee, havan herbs & gangajal'],
+            ['id' => 'pcat-10', 'name' => 'Religious Idols', 'slug' => 'religious-idols', 'description' => 'Ashtadhatu & brass consecrated murtis'],
+            ['id' => 'pcat-11', 'name' => 'Spiritual Books', 'slug' => 'spiritual-books', 'description' => 'Vedic scriptures & astrology classics'],
+            ['id' => 'pcat-12', 'name' => 'Incense and Dhoop', 'slug' => 'incense-and-dhoop', 'description' => 'Natural organic agarbatti & guggul'],
+            ['id' => 'pcat-13', 'name' => 'Brass Puja Accessories', 'slug' => 'brass-puja-accessories', 'description' => 'Panchpatra, shankha stand & thalis'],
+            ['id' => 'pcat-14', 'name' => 'Diya and Lamps', 'slug' => 'diya-and-lamps', 'description' => 'Akhand jyot deepams & brass lamps'],
+            ['id' => 'pcat-15', 'name' => 'Spiritual Gift Hampers', 'slug' => 'spiritual-gift-hampers', 'description' => 'Festive celebration collections'],
+            ['id' => 'pcat-16', 'name' => 'Festival Products', 'slug' => 'festival-products', 'description' => 'Diwali, Navratri & seasonal essentials']
+        ]
+    ]);
+    exit();
+}
+
+if (strpos($path, 'store/products') === 0) {
+    $productsFile = $dataDir . '/store_products.json';
+    $defaultProducts = [
+        [
+            'id' => 'prod-01',
+            'name' => 'Original 5 Mukhi Nepali Rudraksha Mala (108+1 Beads)',
+            'slug' => '5-mukhi-nepali-rudraksha-mala',
+            'sku' => 'RUD-5M-NEP-108',
+            'shortDescription' => 'Authentic, high-vibrational collector Nepal beads strung in pure silver capping. Lab certified with X-ray certificate.',
+            'detailedDescription' => 'Consecrated during Pradosham at Kashi. Promotes mental focus, cardiovascular equilibrium, stress reduction, and spiritual depth.',
+            'regularPricePaise' => 450000,
+            'salePricePaise' => 350000,
+            'stockQuantity' => 18,
+            'coverImageUrl' => '/images/store-rudraksha.svg',
+            'material' => 'Natural Nepali Elaeocarpus Ganitrus & 925 Pure Silver',
+            'origin' => 'Nepal',
+            'isFeatured' => true,
+            'category' => ['name' => 'Rudraksha Mala', 'slug' => 'rudraksha-mala'],
+            'rating' => 4.9,
+            'reviewsCount' => 142
+        ],
+        [
+            'id' => 'prod-02',
+            'name' => 'Natural Yellow Sapphire (Pukhraj) 5.25 Carat - Ceylon Untreated',
+            'slug' => 'natural-yellow-sapphire-ceylon',
+            'sku' => 'GEM-PUK-CEY-525',
+            'shortDescription' => '100% Natural, unheated, eye-clean Ceylon Jupiter gemstone. Complete with IGI / GTL Govt Laboratory Certificate.',
+            'detailedDescription' => 'Auspicious for academic excellence, wisdom, marital harmony, and financial prosperity. Consecrated with Brihaspati Beej Mantra.',
+            'regularPricePaise' => 3850000,
+            'salePricePaise' => 3200000,
+            'stockQuantity' => 5,
+            'coverImageUrl' => '/images/store-gemstone.jpg',
+            'material' => 'Natural Corundum',
+            'origin' => 'Ratnapura, Sri Lanka',
+            'isFeatured' => true,
+            'category' => ['name' => 'Gemstones', 'slug' => 'gemstones'],
+            'rating' => 4.95,
+            'reviewsCount' => 64
+        ],
+        [
+            'id' => 'prod-03',
+            'name' => '24K Gold Plated Sampurna Sri Yantra Sacred Copper Plate (6x6 inch)',
+            'slug' => 'sampurna-sri-yantra-gold-plated',
+            'sku' => 'YAN-SRI-24K-66',
+            'shortDescription' => 'Ancient geometric cosmic matrix etched on heavy copper and energized with 1,08,000 Sri Suktam chants in temple rites.',
+            'detailedDescription' => 'Manifests wealth flow, removes vastu doshas, rectifies geometric disharmonies, and invites Mahalakshmi into commercial and residential spaces.',
+            'regularPricePaise' => 280000,
+            'salePricePaise' => 210000,
+            'stockQuantity' => 25,
+            'coverImageUrl' => '/images/store-yantra.svg',
+            'material' => 'Pure Copper with 24K Gold Foil Electroplating',
+            'origin' => 'Ujjain, India',
+            'isFeatured' => true,
+            'category' => ['name' => 'Yantra', 'slug' => 'yantra'],
+            'rating' => 4.88,
+            'reviewsCount' => 98
+        ],
+        [
+            'id' => 'prod-04',
+            'name' => 'Natural 7 Chakra Healing Crystal Energy Bracelet',
+            'slug' => 'natural-7-chakra-crystal-bracelet',
+            'sku' => 'BRA-7CH-NAT-01',
+            'shortDescription' => 'Handcrafted alignment bracelet combining Amethyst, Lapis Lazuli, Turquoise, Green Aventurine, Tiger Eye, Carnelian & Red Jasper.',
+            'detailedDescription' => 'Harmonizes biofield energy, clears emotional stagnation, and shields against psychic negativity.',
+            'regularPricePaise' => 150000,
+            'salePricePaise' => 99900,
+            'stockQuantity' => 42,
+            'coverImageUrl' => '/images/store-rudraksha.svg',
+            'material' => 'Natural Grade-A Semi-Precious Minerals',
+            'origin' => 'Jaipur, India',
+            'isFeatured' => false,
+            'category' => ['name' => 'Spiritual Bracelets', 'slug' => 'spiritual-bracelets'],
+            'rating' => 4.75,
+            'reviewsCount' => 215
+        ],
+        [
+            'id' => 'prod-05',
+            'name' => 'Certified Blue Sapphire (Neelam) 4.15 Carat - Ceylon Royal Blue',
+            'slug' => 'natural-blue-sapphire-ceylon',
+            'sku' => 'GEM-NEE-CEY-415',
+            'shortDescription' => 'Exceptional natural Saturn gemstone with velvety royal blue hue. Tested for flawless astroworthy clarity and zero heat treatment.',
+            'detailedDescription' => 'Bestows sudden breakthrough, disciplinary focus, leadership elevation, and shielding from Saturn malefic aspects.',
+            'regularPricePaise' => 4200000,
+            'salePricePaise' => 3600000,
+            'stockQuantity' => 3,
+            'coverImageUrl' => '/images/store-gemstone.jpg',
+            'material' => 'Natural Untreated Corundum',
+            'origin' => 'Sri Lanka',
+            'isFeatured' => false,
+            'category' => ['name' => 'Gemstones', 'slug' => 'gemstones'],
+            'rating' => 4.9,
+            'reviewsCount' => 39
+        ],
+        [
+            'id' => 'prod-06',
+            'name' => 'Sacred Ashtadhatu Consecrated Brass Laddu Gopal Murti',
+            'slug' => 'ashtadhatu-laddu-gopal-murti',
+            'sku' => 'IDL-GOP-ASH-03',
+            'shortDescription' => 'Hand-carved holy idol of Baal Krishna made from traditional eight-metal alloy (Ashtadhatu). Consecrated in Vrindavan.',
+            'detailedDescription' => 'Brings pure unconditional love, joyful peace, and maternal fulfillment to the household. Comes with traditional poshak and flute.',
+            'regularPricePaise' => 350000,
+            'salePricePaise' => 280000,
+            'stockQuantity' => 15,
+            'coverImageUrl' => '/images/banner-1.jpg',
+            'material' => 'Ashtadhatu (8 Sacred Metals)',
+            'origin' => 'Vrindavan, India',
+            'isFeatured' => false,
+            'category' => ['name' => 'Religious Idols', 'slug' => 'religious-idols'],
+            'rating' => 4.85,
+            'reviewsCount' => 77
+        ]
+    ];
+    $products = loadJson($productsFile, $defaultProducts);
+
+    // Stock quick adjustment endpoint: store/products/stock
+    if (strpos($path, 'store/products/stock') !== false && $method === 'POST') {
+        $pId = $body['id'] ?? '';
+        $delta = intval($body['delta'] ?? 0);
+        $newStock = isset($body['stockQuantity']) ? intval($body['stockQuantity']) : null;
+        $updated = false;
+        foreach ($products as &$p) {
+            if ($p['id'] === $pId) {
+                if ($newStock !== null) {
+                    $p['stockQuantity'] = max(0, $newStock);
+                } else {
+                    $p['stockQuantity'] = max(0, intval($p['stockQuantity']) + $delta);
+                }
+                $updated = true;
+                break;
+            }
+        }
+        if ($updated) saveJson($productsFile, $products);
+        echo json_encode(['success' => true, 'data' => $products]);
+        exit();
+    }
+
+    // Add or Update Product
+    if ($method === 'POST' || $method === 'PUT') {
+        $id = $body['id'] ?? null;
+        if (!empty($id)) {
+            $found = false;
+            foreach ($products as &$p) {
+                if ($p['id'] === $id) {
+                    $p = array_merge($p, $body);
+                    $found = true;
+                    break;
+                }
+            }
+            if (!$found) {
+                $products[] = $body;
+            }
+        } else {
+            $newId = 'prod-' . time() . '-' . rand(10, 99);
+            $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $body['name'] ?? 'product')));
+            $sku = !empty($body['sku']) ? $body['sku'] : ('SKU-' . strtoupper(substr(md5(time()), 0, 8)));
+            $newProduct = array_merge([
+                'id' => $newId,
+                'slug' => $slug,
+                'sku' => $sku,
+                'regularPricePaise' => intval(($body['regularPriceInr'] ?? 1000) * 100),
+                'salePricePaise' => intval(($body['salePriceInr'] ?? 800) * 100),
+                'stockQuantity' => intval($body['stockQuantity'] ?? 10),
+                'coverImageUrl' => $body['coverImageUrl'] ?? '/images/store-rudraksha.svg',
+                'rating' => 5.0,
+                'reviewsCount' => 1,
+                'isFeatured' => !empty($body['isFeatured'])
+            ], $body);
+            array_unshift($products, $newProduct);
+        }
+        saveJson($productsFile, $products);
+        echo json_encode(['success' => true, 'message' => 'Product saved to store inventory', 'data' => $products]);
+        exit();
+    }
+
+    // Delete Product
+    if ($method === 'DELETE') {
+        $delId = $body['id'] ?? basename($path);
+        if ($delId === 'products') $delId = $_GET['id'] ?? '';
+        $products = array_values(array_filter($products, function($p) use ($delId) {
+            return $p['id'] !== $delId;
+        }));
+        saveJson($productsFile, $products);
+        echo json_encode(['success' => true, 'message' => 'Product removed from store inventory', 'data' => $products]);
+        exit();
+    }
+
+    echo json_encode(['success' => true, 'data' => $products]);
+    exit();
+}
+
+// -------------------------------------------------------------
+// 9. Puja Services & Bookings (puja/services, puja/bookings)
+// -------------------------------------------------------------
+if (strpos($path, 'puja/categories') === 0 && $method === 'GET') {
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            ['id' => 'c1', 'name' => 'All Pujas', 'slug' => 'all', 'description' => 'Explore all sacred Vedic rituals'],
+            ['id' => 'c2', 'name' => 'Maha Mrityunjaya Puja', 'slug' => 'maha-mrityunjaya-puja', 'description' => 'Health, longevity and liberation from untimely fear'],
+            ['id' => 'c3', 'name' => 'Rudrabhishek', 'slug' => 'rudrabhishek', 'description' => 'Sacred bathing of Shiva Lingam with Vedic mantras'],
+            ['id' => 'c4', 'name' => 'Lakshmi Ganesh Puja', 'slug' => 'lakshmi-ganesh-puja', 'description' => 'Prosperity, business growth and removal of obstacles'],
+            ['id' => 'c5', 'name' => 'Satyanarayan Katha', 'slug' => 'satyanarayan-katha', 'description' => 'Traditional narrative prayer to Lord Vishnu for family harmony'],
+            ['id' => 'c6', 'name' => 'Navagraha Shanti Puja', 'slug' => 'navagraha-shanti-puja', 'description' => 'Pacification of all nine planetary deities'],
+            ['id' => 'c7', 'name' => 'Ganesh Puja', 'slug' => 'ganesh-puja', 'description' => 'Vighnaharta invocation before all auspicious beginnings'],
+            ['id' => 'c8', 'name' => 'Hanuman Puja', 'slug' => 'hanuman-puja', 'description' => 'Strength, protection and courage against negative influences'],
+            ['id' => 'c9', 'name' => 'Durga Puja', 'slug' => 'durga-puja', 'description' => 'Shakti invocation for triumph over obstacles and spiritual energy'],
+            ['id' => 'c10', 'name' => 'Saraswati Puja', 'slug' => 'saraswati-puja', 'description' => 'Knowledge, arts, education and academic success'],
+            ['id' => 'c11', 'name' => 'Vishnu Puja', 'slug' => 'vishnu-puja', 'description' => 'Peace, preservation and virtue in domestic life'],
+            ['id' => 'c12', 'name' => 'Shiva Puja', 'slug' => 'shiva-puja', 'description' => 'Pradosham and Shivaratri deep meditation rites'],
+            ['id' => 'c13', 'name' => 'Pitra Shanti Puja', 'slug' => 'pitra-shanti-puja', 'description' => 'Ancestral peace and resolution of Pitra Dosha'],
+            ['id' => 'c14', 'name' => 'Traditional Manglik Shanti', 'slug' => 'traditional-manglik-shanti-puja', 'description' => 'Vedic pacification for marital bliss'],
+            ['id' => 'c15', 'name' => 'Traditional Kaal Sarp Shanti', 'slug' => 'traditional-kaal-sarp-shanti-puja', 'description' => 'Rahu-Ketu planetary alignment pacification'],
+            ['id' => 'c16', 'name' => 'Griha Pravesh', 'slug' => 'griha-pravesh', 'description' => 'Auspicious housewarming and Vastu Shanti homa'],
+            ['id' => 'c17', 'name' => 'Business Opening Puja', 'slug' => 'business-opening-puja', 'description' => 'Commercial enterprise invocation with Kubera rites']
+        ]
+    ]);
+    exit();
+}
+
+if (strpos($path, 'puja/services') === 0) {
+    $servicesFile = $dataDir . '/puja_services.json';
+    $defaultServices = [
+        [
+            'id' => 'srv-01',
+            'name' => 'Kashi Vishwanath Maha Rudrabhishek with Bilva Patra',
+            'slug' => 'kashi-vishwanath-rudrabhishek',
+            'shortDescription' => 'Sacred abhishekam of Shiva Lingam performed with holy Ganga jal, panchamrit, and 1008 bilva leaves.',
+            'detailedDescription' => 'Conducted directly at sacred Varanasi with verified Vedic Acharyas. Includes live video broadcast, personalized gotra sankalp recitation, and direct courier dispatch of consecrated Rudraksha prasad, dry fruits, and sacred bhasma.',
+            'primaryDeity' => 'Lord Shiva',
+            'durationMinutes' => 90,
+            'regularPricePaise' => 450000,
+            'discountedPricePaise' => 310000,
+            'coverImageUrl' => '/images/puja-rudrabhishek.svg',
+            'benefits' => ['Eliminates negative planetary influences', 'Imparts mental tranquility and inner peace', 'Promotes physical vitality and longevity'],
+            'temple' => ['name' => 'Kashi Vishwanath Temple', 'city' => 'Varanasi', 'state' => 'Uttar Pradesh'],
+            'category' => ['name' => 'Rudrabhishek', 'slug' => 'rudrabhishek'],
+            'packages' => [
+                ['id' => 'p1', 'packageName' => 'Individual Devotee Sankalp', 'pricePaise' => 310000, 'description' => 'Single devotee name and gotra sankalp with personal prasad box', 'maxParticipants' => 1],
+                ['id' => 'p2', 'packageName' => 'Family Welfare Abhishekam', 'pricePaise' => 510000, 'description' => 'Includes up to 6 family members with live HD broadcast access', 'maxParticipants' => 6]
+            ],
+            'addOns' => [
+                ['id' => 'a1', 'name' => 'Energized 5 Mukhi Rudraksha Bead', 'pricePaise' => 50000, 'description' => 'Consecrated during final aarti and dispatched in prasad box']
+            ]
+        ],
+        [
+            'id' => 'srv-02',
+            'name' => 'Maha Mrityunjaya Jaap & Ayushya Homa (11,000 Chants)',
+            'slug' => 'maha-mrityunjaya-jaap',
+            'shortDescription' => 'Powerful life-affirming ritual to overcome severe health crisis, planetary threats, and prolong vitality.',
+            'detailedDescription' => 'Conducted by 5 learned Vedic Brahmins chanting the sacred Triyambakam mantra with continuous havan ahutis of amrita herbs and pure cow ghee.',
+            'primaryDeity' => 'Mahakaal Shiva',
+            'durationMinutes' => 120,
+            'regularPricePaise' => 1250000,
+            'discountedPricePaise' => 910000,
+            'coverImageUrl' => '/images/puja-mrityunjay.svg',
+            'benefits' => ['Shields against accidental threats & chronic ailments', 'Removes Markesh and severe Rahu/Shani doshas', 'Infuses renewed prana energy in sick family members'],
+            'temple' => ['name' => 'Mahakaleshwar Jyotirlinga', 'city' => 'Ujjain', 'state' => 'Madhya Pradesh'],
+            'category' => ['name' => 'Maha Mrityunjaya Puja', 'slug' => 'maha-mrityunjaya-puja'],
+            'packages' => [
+                ['id' => 'p4', 'packageName' => 'Laghu Mrityunjaya (5 Brahmins)', 'pricePaise' => 910000, 'description' => '11,000 chants with 108 ahuti samput havan', 'maxParticipants' => 4],
+                ['id' => 'p5', 'packageName' => 'Sampurna Mahayagya (11 Brahmins)', 'pricePaise' => 2100000, 'description' => '21,000 chants with energized Mrityunjaya copper yantra dispatch', 'maxParticipants' => 8]
+            ],
+            'addOns' => [
+                ['id' => 'a3', 'name' => 'Energized Mahamrityunjaya Kavach', 'pricePaise' => 110000, 'description' => 'Silver consecrated protective talisman']
+            ]
+        ],
+        [
+            'id' => 'srv-03',
+            'name' => 'Sampoorna Mahalakshmi & Kubera Dhan Samriddhi Puja',
+            'slug' => 'lakshmi-ganesh-puja',
+            'shortDescription' => 'Specialized Vedic prosperity ritual for business growth, clearing debts, and unblocking stagnant revenue.',
+            'detailedDescription' => 'Invokes Devi Mahalakshmi and Lord Kubera with lotus seed garlands, panchamrita, and Vedic Sri Suktam and Kanakadhara Stotram recitations.',
+            'primaryDeity' => 'Goddess Mahalakshmi & Lord Kubera',
+            'durationMinutes' => 75,
+            'regularPricePaise' => 500000,
+            'discountedPricePaise' => 310000,
+            'coverImageUrl' => '/images/puja-lakshmi.svg',
+            'benefits' => ['Removal of business blocks & stagnation', 'Attracts financial growth and prosperity', 'Clears debt burdens and stabilizes assets'],
+            'temple' => ['name' => 'Mahalakshmi Temple', 'city' => 'Kolhapur', 'state' => 'Maharashtra'],
+            'category' => ['name' => 'Lakshmi Ganesh Puja', 'slug' => 'lakshmi-ganesh-puja'],
+            'packages' => [
+                ['id' => 'p6', 'packageName' => 'Standard Sri Suktam Puja', 'pricePaise' => 310000, 'description' => 'Sri Suktam recitation with lotus offering', 'maxParticipants' => 3],
+                ['id' => 'p7', 'packageName' => 'Sampoorna Kubera Lakshmi Homa', 'pricePaise' => 510000, 'description' => '108 Ahutis of pure cow ghee with energized Gomati Chakra prasad', 'maxParticipants' => 6]
+            ],
+            'addOns' => [
+                ['id' => 'a4', 'name' => '11 Consecrated Gomati Chakras', 'pricePaise' => 75000, 'description' => 'Blessed for business cash box and home vault']
+            ]
+        ]
+    ];
+    $services = loadJson($servicesFile, $defaultServices);
+
+    if ($method === 'POST' || $method === 'PUT') {
+        $id = $body['id'] ?? null;
+        if (!empty($id)) {
+            $found = false;
+            foreach ($services as &$s) {
+                if ($s['id'] === $id) {
+                    $s = array_merge($s, $body);
+                    $found = true;
+                    break;
+                }
+            }
+            if (!$found) $services[] = $body;
+        } else {
+            $newId = 'srv-' . time() . '-' . rand(10, 99);
+            $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $body['name'] ?? 'puja-service')));
+            $newService = array_merge([
+                'id' => $newId,
+                'slug' => $slug,
+                'durationMinutes' => intval($body['durationMinutes'] ?? 60),
+                'regularPricePaise' => intval(($body['regularPriceInr'] ?? 3000) * 100),
+                'discountedPricePaise' => intval(($body['discountedPriceInr'] ?? 2100) * 100),
+                'coverImageUrl' => $body['coverImageUrl'] ?? '/images/puja-rudrabhishek.svg',
+                'primaryDeity' => $body['primaryDeity'] ?? 'Lord Shiva',
+                'benefits' => !empty($body['benefits']) ? (is_array($body['benefits']) ? $body['benefits'] : explode(',', $body['benefits'])) : ['Peace & Auspiciousness', 'Planetary Pacification'],
+                'temple' => [
+                    'name' => $body['templeName'] ?? 'Varanasi Sanctum',
+                    'city' => $body['city'] ?? 'Varanasi',
+                    'state' => $body['state'] ?? 'Uttar Pradesh'
+                ],
+                'packages' => [
+                    ['id' => 'pkg-1', 'packageName' => 'Individual Devotee Sankalp', 'pricePaise' => intval(($body['discountedPriceInr'] ?? 2100) * 100), 'description' => 'Devotee sankalp with consecrated prasad box', 'maxParticipants' => 1]
+                ]
+            ], $body);
+            array_unshift($services, $newService);
+        }
+        saveJson($servicesFile, $services);
+        echo json_encode(['success' => true, 'message' => 'Puja service saved to catalog', 'data' => ['items' => $services]]);
+        exit();
+    }
+
+    if ($method === 'DELETE') {
+        $delId = $body['id'] ?? basename($path);
+        if ($delId === 'services') $delId = $_GET['id'] ?? '';
+        $services = array_values(array_filter($services, function($s) use ($delId) {
+            return $s['id'] !== $delId;
+        }));
+        saveJson($servicesFile, $services);
+        echo json_encode(['success' => true, 'message' => 'Puja service deleted', 'data' => ['items' => $services]]);
+        exit();
+    }
+
+    echo json_encode(['success' => true, 'data' => ['items' => $services]]);
+    exit();
+}
+
+// Devotee Puja Bookings (puja/bookings)
+if (strpos($path, 'puja/bookings') === 0) {
+    $bookingsFile = $dataDir . '/puja_bookings.json';
+    $defaultBookings = [
+        [
+            'id' => 'pb_101',
+            'bookingNumber' => 'NA-PB-20261129-4821',
+            'devoteeName' => 'Tarun Dhiman',
+            'phone' => '+916398698916',
+            'pujaServiceName' => 'Kashi Vishwanath Maha Rudrabhishek with Bilva Patra',
+            'pujaServiceId' => 'srv-01',
+            'scheduledDate' => date('Y-m-d', strtotime('+1 day')),
+            'timeSlot' => '08:00 AM - 09:30 AM',
+            'gotra' => 'Kashyap',
+            'rashi' => 'Mesh (Aries)',
+            'nakshatra' => 'Ashwini',
+            'mode' => 'ONLINE_LIVE',
+            'panditAssigned' => 'Acharya Ramanand Shastri',
+            'amountInr' => '3,100.00',
+            'status' => 'CONFIRMED',
+            'createdAt' => date('c')
+        ],
+        [
+            'id' => 'pb_102',
+            'bookingNumber' => 'NA-PB-20261128-1920',
+            'devoteeName' => 'Meera Krishnan',
+            'phone' => '+919845012345',
+            'pujaServiceName' => 'Sampoorna Mahalakshmi & Kubera Dhan Samriddhi Puja',
+            'pujaServiceId' => 'srv-03',
+            'scheduledDate' => date('Y-m-d', strtotime('+3 days')),
+            'timeSlot' => '10:00 AM - 11:30 AM',
+            'gotra' => 'Bharadwaj',
+            'rashi' => 'Vrishabha (Taurus)',
+            'nakshatra' => 'Rohini',
+            'mode' => 'TEMPLE_VISIT',
+            'panditAssigned' => 'Pandit Devendra Joshi',
+            'amountInr' => '3,100.00',
+            'status' => 'PANDIT_ASSIGNED',
+            'createdAt' => date('c', strtotime('-1 day'))
+        ]
+    ];
+    $bookings = loadJson($bookingsFile, $defaultBookings);
+
+    if ($method === 'POST') {
+        $newBooking = array_merge([
+            'id' => 'pb_' . time(),
+            'bookingNumber' => 'NA-PB-' . date('Ymd') . '-' . rand(1000, 9999),
+            'status' => 'CONFIRMED',
+            'createdAt' => date('c')
+        ], $body);
+        array_unshift($bookings, $newBooking);
+        saveJson($bookingsFile, $bookings);
+        echo json_encode(['success' => true, 'message' => 'Puja booking created successfully', 'data' => $newBooking, 'bookings' => $bookings]);
+        exit();
+    }
+
+    if ($method === 'PUT' || $method === 'PATCH') {
+        $bId = $body['id'] ?? '';
+        foreach ($bookings as &$b) {
+            if ($b['id'] === $bId) {
+                $b = array_merge($b, $body);
+                break;
+            }
+        }
+        saveJson($bookingsFile, $bookings);
+        echo json_encode(['success' => true, 'message' => 'Puja booking updated', 'bookings' => $bookings]);
+        exit();
+    }
+
+    echo json_encode(['success' => true, 'data' => $bookings, 'bookings' => $bookings]);
+    exit();
+}
+
 // Default fallback
 echo json_encode([
     'success' => true,

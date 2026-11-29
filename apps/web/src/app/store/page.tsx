@@ -4,6 +4,9 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { getApiBase } from "@/lib/apiConfig";
+
+const API_BASE = getApiBase();
 import {
   ShoppingBag,
   ShieldCheck,
@@ -187,9 +190,20 @@ export default function AstroStorePage() {
 
   // Load live data & cart count
   useEffect(() => {
+    // 1. Immediately hydrate products from localStorage if available
+    try {
+      const localProds = localStorage.getItem("namh_store_products");
+      if (localProds) {
+        const parsed = JSON.parse(localProds);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProducts(parsed);
+        }
+      }
+    } catch {}
+
     async function loadStore() {
       try {
-        const catRes = await fetch("http://127.0.0.1:4000/api/v1/store/categories");
+        const catRes = await fetch(`${API_BASE}/api/v1/store/categories`);
         if (catRes.ok) {
           const cData = await catRes.json();
           if (cData.success && cData.data && cData.data.length > 0) {
@@ -197,18 +211,21 @@ export default function AstroStorePage() {
           }
         }
 
-        const prodRes = await fetch("http://127.0.0.1:4000/api/v1/store/products");
+        const prodRes = await fetch(`${API_BASE}/api/v1/store/products`);
         if (prodRes.ok) {
           const pData = await prodRes.json();
           if (pData.success && pData.data && pData.data.length > 0) {
             setProducts(pData.data);
+            try {
+              localStorage.setItem("namh_store_products", JSON.stringify(pData.data));
+            } catch {}
           }
         }
 
         // Check customer cart if token exists
         const token = typeof window !== "undefined" ? localStorage.getItem("namh_access_token") : null;
         if (token) {
-          const cartRes = await fetch("http://127.0.0.1:4000/api/v1/store/cart", {
+          const cartRes = await fetch(`${API_BASE}/api/v1/store/cart`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           if (cartRes.ok) {
@@ -345,6 +362,26 @@ export default function AstroStorePage() {
           >
             Explore our curated catalog of authentic Nepali Rudrakshas, unheated Ceylon Jyotish gemstones with government laboratory certification, consecrated Panchdhatu yantras, and pure Vedic havan samagri. Every item is energized per traditional shastras.
           </p>
+
+          {/* Quick Admin Setup Navigation */}
+          <div style={{ marginBottom: "1.25rem", display: "flex", justifyContent: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <Link
+              href="/admin?tab=store-management"
+              className="btn btn-gold btn-sm"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.45rem",
+                textDecoration: "none",
+                fontSize: "0.82rem",
+                fontWeight: 700,
+                padding: "0.4rem 0.9rem",
+                borderRadius: "9999px"
+              }}
+            >
+              <ShoppingBag size={14} /> ⚡ Manage Store Inventory &amp; Add Items (Admin Setup)
+            </Link>
+          </div>
 
           {/* Search, Filter Bar and Floating Cart Trigger */}
           <div
