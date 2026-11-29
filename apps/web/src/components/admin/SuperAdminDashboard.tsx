@@ -61,6 +61,7 @@ const API_BASE = getApiBase();
 import { ADMIN_GROUPS, ADMIN_MODULES } from "@/data/adminModules";
 import { StoreInventoryManagement } from "./StoreInventoryManagement";
 import { PujaBookingManagement } from "./PujaBookingManagement";
+import { HoroscopeManagement } from "./HoroscopeManagement";
 
 // High-Fidelity Default Fallback Data
 const DEMO_DASHBOARD_METRICS = {
@@ -2148,6 +2149,10 @@ function AdminDashboardInner({ initialTab }: { initialTab?: string }) {
 
           {activeId === "store-management" && (
             <StoreInventoryManagement />
+          )}
+
+          {activeId === "horoscope-management" && (
+            <HoroscopeManagement />
           )}
 
           {activeId === "marketing-management" && (

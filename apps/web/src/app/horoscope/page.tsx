@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Briefcase, Calendar, ChevronRight, Heart, Moon, ShieldCheck, Sparkles, Sun, Zap } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, ArrowRight, Briefcase, Calendar, ChevronRight, Heart, Moon, ShieldCheck, Sparkles, Sun, Zap, Settings, RefreshCw } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { ZodiacIllustration } from "@/components/icons/ZodiacIcons";
 import { ZODIAC_SIGNS } from "@/data/marketplace";
+import { useAuth } from "@/context/AuthContext";
+import { getApiBase } from "@/lib/apiConfig";
+
+const API_BASE = getApiBase();
 
 const HOROSCOPE_DETAILS: Record<string, {
   mood: string;
@@ -128,11 +132,35 @@ const HOROSCOPE_DETAILS: Record<string, {
 };
 
 export default function DailyHoroscopePage() {
+  const { user } = useAuth();
   const [selectedSignId, setSelectedSignId] = useState<string>("aries");
   const [timeframe, setTimeframe] = useState<"daily" | "weekly" | "monthly">("daily");
+  const [liveHoroscopes, setLiveHoroscopes] = useState<Record<string, any>>(HOROSCOPE_DETAILS);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  useEffect(() => {
+    fetchLiveHoroscopes();
+  }, []);
+
+  const fetchLiveHoroscopes = async () => {
+    try {
+      setLoadingLive(true);
+      const res = await fetch(`${API_BASE}/api/v1/horoscope/daily`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          setLiveHoroscopes((prev) => ({ ...prev, ...json.data }));
+        }
+      }
+    } catch (err) {
+      console.warn("Horoscope API fallback to local data:", err);
+    } finally {
+      setLoadingLive(false);
+    }
+  };
 
   const sign = ZODIAC_SIGNS.find((z) => z.id === selectedSignId) || ZODIAC_SIGNS[0];
-  const details = HOROSCOPE_DETAILS[selectedSignId] || HOROSCOPE_DETAILS.aries;
+  const details = liveHoroscopes[selectedSignId] || HOROSCOPE_DETAILS[selectedSignId] || HOROSCOPE_DETAILS.aries;
 
   return (
     <>
@@ -146,13 +174,22 @@ export default function DailyHoroscopePage() {
               <ChevronRight size={14} color="#D4A84F" />
               <span style={{ color: "#D4A84F", fontWeight: 600 }}>Daily Horoscope</span>
             </div>
-            <Link
-              href="/"
-              className="btn btn-outline btn-sm"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", textDecoration: "none" }}
-            >
-              <ArrowLeft size={14} /> Back to Home
-            </Link>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+              <Link
+                href="/admin/horoscope-management"
+                className="btn btn-gold btn-sm"
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", textDecoration: "none", fontSize: "0.78rem" }}
+              >
+                <Settings size={13} /> Admin: Manage Horoscopes
+              </Link>
+              <Link
+                href="/"
+                className="btn btn-outline btn-sm"
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", textDecoration: "none" }}
+              >
+                <ArrowLeft size={14} /> Back to Home
+              </Link>
+            </div>
           </div>
         </div>
 

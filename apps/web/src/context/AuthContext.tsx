@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.setItem("namh_user", JSON.stringify(data.user));
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     } catch {
       // Ignore storage errors
@@ -164,7 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: "",
         role: "CUSTOMER",
         status: "ACTIVE",
-        preferredLanguage: "",
+        preferredLanguage: "hi",
         wallet: {
           paidBalanceInr: 100.0,
           promoBalanceInr: 50.0,
@@ -176,8 +176,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           timeOfBirth: birthDetails?.timeOfBirth || null,
           birthPlace: birthDetails?.birthPlace || null,
           currentCity: birthDetails?.birthPlace || null,
-          gender: (birthDetails as any)?.gender || "",
-          maritalStatus: "",
+          gender: "Male",
+          maritalStatus: "Single",
         },
       };
       const demoToken = "token_" + Date.now();
@@ -193,8 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           {
             id: "prf_self",
             relation: "SELF",
-            fullName: fullName || "",
-            gender: (birthDetails as any)?.gender || "",
+            fullName: fullName || fallbackUser.fullName || "",
+            gender: "Male",
             dateOfBirth: birthDetails?.dateOfBirth || "",
             timeOfBirth: birthDetails?.timeOfBirth || "",
             birthPlace: birthDetails?.birthPlace || "",
@@ -336,7 +336,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),
-      }).catch(() => {});
+      }).catch(() => { });
     }
     setUser(null);
     setToken(null);
@@ -375,7 +375,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(profileData),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch {
       // Fallback

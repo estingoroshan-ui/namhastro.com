@@ -104,6 +104,7 @@ export const ADMIN_GROUPS: AdminGroupItem[] = [
   {
     name: "Content & Marketing CMS",
     modules: [
+      { id: "horoscope-management", label: "Daily Horoscope & Rashifal", icon: Sparkles, count: "12 Signs" },
       { id: "marketing-management", label: "Referral & Coupon Engine", icon: Sparkles, count: "Growth" },
       { id: "website-cms", label: "Website & Mobile App CMS", icon: Globe, count: "CMS" },
       { id: "notifications", label: "Notification Templates & FCM", icon: Bell, count: "Alerts" },

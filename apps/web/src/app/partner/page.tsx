@@ -335,7 +335,7 @@ export default function AstrologerPartnerPage() {
             bankAccountVerified: true,
           });
           return;
-        } catch {}
+        } catch { }
       }
       if (params.get("demo") === "1" || !token) {
         setDashboardData({
@@ -526,7 +526,7 @@ export default function AstrologerPartnerPage() {
         if (socket) {
           try {
             socket.disconnect();
-          } catch {}
+          } catch { }
         }
         if (callCountdownRef.current) clearInterval(callCountdownRef.current);
       };
@@ -781,7 +781,7 @@ export default function AstrologerPartnerPage() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(onboardingData),
-      }).catch(() => {});
+      }).catch(() => { });
 
       // 2. Build verified partner profile
       const newProfile = {

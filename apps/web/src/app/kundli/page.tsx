@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Compass, FileText, LayoutGrid, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Compass, FileText, LayoutGrid, ShieldCheck, Sparkles, Star, User } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { useAuth } from "@/context/AuthContext";
 
 const SAMPLE_PLANETS = [
   { name: "Sun (Surya)", sign: "Scorpio (Vrischika)", degree: "10° 42'", house: "1st House (Ascendant)", status: "Benefic", nakshatra: "Anuradha" },
@@ -19,15 +20,29 @@ const SAMPLE_PLANETS = [
 ];
 
 export default function KundliPage() {
+  const { user } = useAuth();
   const [formData, setFormData] = useState({
-    name: "Aarav Sharma",
+    name: "",
     gender: "Male",
-    dob: "1994-11-26",
-    tob: "08:45",
-    birthPlace: "New Delhi, Delhi, India",
+    dob: "",
+    tob: "",
+    birthPlace: "",
   });
   const [generated, setGenerated] = useState(false);
   const [activeTab, setActiveTab] = useState<"planets" | "dasha" | "dosha">("planets");
+
+  // Prefill only if user is logged in and has profile data; otherwise leave strictly blank
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        name: user.fullName || "",
+        gender: (user as any).profile?.gender || "Male",
+        dob: (user as any).profile?.dateOfBirth || "",
+        tob: (user as any).profile?.timeOfBirth || "",
+        birthPlace: (user as any).profile?.birthPlace || "",
+      });
+    }
+  }, [user]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +97,14 @@ export default function KundliPage() {
                   Enter Birth Details
                 </h2>
               </div>
+
+              {user && (
+                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.75rem", backgroundColor: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "0.75rem", color: "#166534", marginBottom: "1rem" }}>
+                  <User size={13} />
+                  <span>Logged in as <strong>{user.fullName || "User"}</strong> — Birth details prefilled from your account.</span>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#351044", marginBottom: "0.3rem" }}>
@@ -168,7 +191,7 @@ export default function KundliPage() {
                     Lagna Kundli (D1)
                   </span>
                   <h3 style={{ fontSize: "1.3rem", color: "#351044", margin: "0.2rem 0 0", fontFamily: "var(--font-serif, serif)" }}>
-                    {formData.name}&apos;s Vedic Chart
+                    {formData.name ? `${formData.name}'s Vedic Chart` : "Vedic Birth Chart (D1)"}
                   </h3>
                 </div>
                 <div style={{ display: "flex", gap: "0.5rem" }}>

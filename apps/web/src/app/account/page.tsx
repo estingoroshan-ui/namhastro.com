@@ -91,11 +91,11 @@ export default function CustomerDashboardPage() {
   // Profile edit state
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
-  const [editLang, setEditLang] = useState("");
+  const [editLang, setEditLang] = useState("en");
   const [editDob, setEditDob] = useState("");
   const [editTob, setEditTob] = useState("");
   const [editPlace, setEditPlace] = useState("");
-  const [editGender, setEditGender] = useState("");
+  const [editGender, setEditGender] = useState("Male");
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -164,11 +164,11 @@ export default function CustomerDashboardPage() {
       const isPlaceholderEmail = !user.email || user.email.includes("@namhastro.com");
       setEditEmail(isPlaceholderEmail ? "" : (user.email || ""));
 
-      setEditLang(user.preferredLanguage || "");
+      setEditLang(user.preferredLanguage || "hi");
       setEditDob((user.profile?.dateOfBirth && user.profile.dateOfBirth !== "1995-05-15") ? user.profile.dateOfBirth : "");
       setEditTob(user.profile?.timeOfBirth || "");
       setEditPlace(user.profile?.birthPlace || "");
-      setEditGender(user.profile?.gender || "");
+      setEditGender(user.profile?.gender || "Male");
       fetchBirthProfiles();
       fetchTickets();
     }
@@ -215,7 +215,7 @@ export default function CustomerDashboardPage() {
           setLoadingProfiles(false);
           return;
         }
-      } catch {}
+      } catch { }
     }
 
     const userDisplayName = (user?.fullName && !/^Devotee/i.test(user.fullName) && user.fullName !== "Customer") ? user.fullName : "";
@@ -259,7 +259,7 @@ export default function CustomerDashboardPage() {
     if (saved) {
       try {
         setTickets(JSON.parse(saved));
-      } catch {}
+      } catch { }
     } else {
       const defaultTickets = [
         {
@@ -297,7 +297,7 @@ export default function CustomerDashboardPage() {
           body: JSON.stringify(newProfile),
         }).catch(() => null);
       }
-    } catch {}
+    } catch { }
 
     const updated = [createdProfile, ...birthProfiles];
     setBirthProfiles(updated);
@@ -324,7 +324,7 @@ export default function CustomerDashboardPage() {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null);
       }
-    } catch {}
+    } catch { }
     const updated = birthProfiles.filter((p) => p.id !== id);
     setBirthProfiles(updated);
     localStorage.setItem("namh_birth_profiles", JSON.stringify(updated));
@@ -338,7 +338,7 @@ export default function CustomerDashboardPage() {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null);
       }
-    } catch {}
+    } catch { }
     const updated = birthProfiles.map((p) => ({ ...p, isDefault: p.id === id }));
     setBirthProfiles(updated);
     localStorage.setItem("namh_birth_profiles", JSON.stringify(updated));
@@ -364,7 +364,7 @@ export default function CustomerDashboardPage() {
           body: JSON.stringify(newTicket),
         }).catch(() => null);
       }
-    } catch {}
+    } catch { }
 
     const updated = [createdTicket, ...tickets];
     setTickets(updated);
@@ -415,7 +415,7 @@ export default function CustomerDashboardPage() {
           body: JSON.stringify(editingProfile),
         }).catch(() => null);
       }
-    } catch {}
+    } catch { }
 
     setShowEditProfileModal(false);
     setEditingProfile(null);
@@ -431,14 +431,6 @@ export default function CustomerDashboardPage() {
     }
     if (!editEmail.trim()) {
       setProfileMsg("Email Address is required.");
-      return;
-    }
-    if (!editLang) {
-      setProfileMsg("Preferred Language is required.");
-      return;
-    }
-    if (!editGender) {
-      setProfileMsg("Gender is required.");
       return;
     }
     if (!editDob) {
@@ -883,7 +875,6 @@ export default function CustomerDashboardPage() {
                             onChange={(e) => setEditLang(e.target.value)}
                             required
                           >
-                            <option value="">-- Select Language --</option>
                             <option value="hi">हिंदी (Hindi)</option>
                             <option value="en">English</option>
                           </select>
@@ -903,7 +894,6 @@ export default function CustomerDashboardPage() {
                             onChange={(e) => setEditGender(e.target.value)}
                             required
                           >
-                            <option value="">-- Select Gender --</option>
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
                             <option value="Other">Other</option>

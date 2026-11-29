@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowRight,
   Award,
@@ -26,6 +26,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  User,
   Video,
   Zap,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { AstrologerCard } from "@/components/marketplace/AstrologerCard";
 import { ZodiacIllustration } from "@/components/icons/ZodiacIcons";
+import { useAuth } from "@/context/AuthContext";
 import {
   ASTROLOGER_SHOWCASE,
   HERO_BANNERS,
@@ -57,6 +59,7 @@ const SERVICE_CATEGORIES = [
 
 export function HomePageView() {
   const router = useRouter();
+  const { user } = useAuth();
   const [bannerIndex, setBannerIndex] = useState(0);
   const [finderMode, setFinderMode] = useState<"chat" | "call" | "video">("chat");
   const [concern, setConcern] = useState("Marriage Consultation");
@@ -64,6 +67,34 @@ export function HomePageView() {
   const [activeSign, setActiveSign] = useState<string>(ZODIAC_SIGNS[0].id);
   const [kundliFeedback, setKundliFeedback] = useState<string | null>(null);
   const [matchFeedback, setMatchFeedback] = useState<string | null>(null);
+
+  // Kundli & Matching Form States with proper user prefill or clean blank
+  const [kundliForm, setKundliForm] = useState({
+    name: "",
+    dob: "",
+    tob: "",
+    birthPlace: "",
+  });
+
+  const [matchForm, setMatchForm] = useState({
+    boyName: "",
+    boyDob: "",
+    boyPlace: "",
+    girlName: "",
+    girlDob: "",
+    girlPlace: "",
+  });
+
+  useEffect(() => {
+    if (user) {
+      setKundliForm((prev) => ({
+        name: prev.name || user.fullName || "",
+        dob: prev.dob || (user as any).profile?.dateOfBirth || "",
+        tob: prev.tob || (user as any).profile?.timeOfBirth || "",
+        birthPlace: prev.birthPlace || (user as any).profile?.birthPlace || "",
+      }));
+    }
+  }, [user]);
 
   const currentBanner = HERO_BANNERS[bannerIndex];
   const selectedZodiac = ZODIAC_SIGNS.find((z) => z.id === activeSign) ?? ZODIAC_SIGNS[0];
@@ -607,92 +638,275 @@ export function HomePageView() {
         </section>
 
         {/* 15 & 16. Free Janam Kundli + Kundli Matching */}
-        <section id="free-kundli" className="mp-section">
+        <section id="free-kundli" className="mp-section" style={{ backgroundColor: "#FDFBF7", padding: "3rem 0" }}>
           <div className="container">
-            <div style={{ display: "grid", gap: "1.5rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" }}>
-              {/* Free Janam Kundli */}
-              <div className="surface-card">
-                <span className="section-eyebrow">Vedic Birth Chart</span>
-                <h2 className="section-title" style={{ marginBlockEnd: "0.5rem" }}>Free Janam Kundli</h2>
-                <p style={{ fontSize: "0.86rem", marginBlockEnd: "1rem" }}>
-                  Enter accurate birth date, time, and place to prepare your Lagna, Navamsa, and
-                  Vimshottari Dasha chart.
+            <div style={{ display: "grid", gap: "2rem", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", alignItems: "start" }}>
+              {/* Free Janam Kundli Card */}
+              <div
+                className="surface-card"
+                style={{
+                  padding: "1.75rem",
+                  borderRadius: "12px",
+                  border: "1px solid rgba(212,168,79,0.35)",
+                  backgroundColor: "#FFFFFF",
+                  boxShadow: "0 4px 16px rgba(53,16,68,0.06)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
+                  <div>
+                    <span className="section-eyebrow" style={{ color: "#D4A84F", fontWeight: 700, fontSize: "0.78rem" }}>
+                      Vedic Birth Chart (Lagna &amp; Dasha)
+                    </span>
+                    <h2 className="section-title" style={{ margin: "0.25rem 0 0.5rem", fontSize: "1.35rem", color: "#351044" }}>
+                      Free Janam Kundli
+                    </h2>
+                  </div>
+                  <Link
+                    href="/kundli"
+                    className="btn btn-outline btn-sm"
+                    style={{ fontSize: "0.75rem", padding: "0.3rem 0.65rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                  >
+                    Full Chart <ArrowRight size={13} />
+                  </Link>
+                </div>
+                <p style={{ fontSize: "0.85rem", color: "#666", lineHeight: 1.5, marginBottom: "1rem" }}>
+                  Generate your accurate Vedic horoscope chart using precise planetary calculations according to ancient Parashari principles.
                 </p>
+
+                {user && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.75rem", backgroundColor: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "0.75rem", color: "#166534", marginBottom: "1rem" }}>
+                    <User size={13} />
+                    <span>Logged in as <strong>{user.fullName || "User"}</strong> — Birth details prefilled.</span>
+                  </div>
+                )}
+
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    setKundliFeedback("Lagna: Taurus (Vrishabha 14°22') · Moon Sign: Leo (Simha) · Nakshatra: Magha (Pada 2) · Planetary Balance: Exalted Sun in 10th House, Jupiter in 9th (Bhagya Sthana) · Current Mahadasha: Mercury-Venus (Auspicious period for Career & Growth). Complete Vedic Birth Chart generated.");
+                    setKundliFeedback(
+                      `Lagna: Taurus (Vrishabha 14°22') · Moon Sign: Leo (Simha) · Nakshatra: Magha (Pada 2) · Planetary Balance: Exalted Sun in 10th House, Jupiter in 9th (Bhagya Sthana) · Current Mahadasha: Mercury-Venus (Auspicious period for Career & Growth). Complete Vedic Birth Chart generated for ${kundliForm.name || "Devotee"}.`
+                    );
                   }}
-                  style={{ display: "grid", gap: "0.65rem" }}
+                  style={{ display: "grid", gap: "0.85rem" }}
                 >
-                  <input className="form-input" placeholder="Full Name" required />
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                    <input type="date" className="form-input" aria-label="Date of Birth" required />
-                    <input type="time" className="form-input" aria-label="Time of Birth" required />
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
+                      Full Name *
+                    </label>
+                    <input
+                      className="form-input"
+                      placeholder="Enter full birth name"
+                      value={kundliForm.name}
+                      onChange={(e) => setKundliForm({ ...kundliForm, name: e.target.value })}
+                      required
+                      style={{ width: "100%", height: "2.6rem" }}
+                    />
                   </div>
-                  <input className="form-input" placeholder="Birthplace (City, State, India)" required />
-                  <button type="submit" className="btn btn-purple">
-                    Generate Free Kundli
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
+                        Date of Birth *
+                      </label>
+                      <input
+                        type="date"
+                        className="form-input"
+                        aria-label="Date of Birth"
+                        value={kundliForm.dob}
+                        onChange={(e) => setKundliForm({ ...kundliForm, dob: e.target.value })}
+                        required
+                        style={{ width: "100%", height: "2.6rem" }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
+                        Time of Birth *
+                      </label>
+                      <input
+                        type="time"
+                        className="form-input"
+                        aria-label="Time of Birth"
+                        value={kundliForm.tob}
+                        onChange={(e) => setKundliForm({ ...kundliForm, tob: e.target.value })}
+                        required
+                        style={{ width: "100%", height: "2.6rem" }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
+                      Birthplace (City, State, Country) *
+                    </label>
+                    <input
+                      className="form-input"
+                      placeholder="e.g. New Delhi, Delhi, India"
+                      value={kundliForm.birthPlace}
+                      onChange={(e) => setKundliForm({ ...kundliForm, birthPlace: e.target.value })}
+                      required
+                      style={{ width: "100%", height: "2.6rem" }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="btn btn-purple"
+                    style={{ width: "100%", padding: "0.75rem", fontSize: "0.95rem", fontWeight: 600, marginTop: "0.25rem" }}
+                  >
+                    <Sparkles size={16} /> Generate Free Kundli
                   </button>
                 </form>
+
                 {kundliFeedback ? (
-                  <div style={{ marginBlockStart: "0.75rem", padding: "0.75rem", backgroundColor: "#FBF7F0", borderRadius: "6px", border: "1px solid rgba(212,168,79,0.3)" }}>
-                    <strong style={{ fontSize: "0.85rem", color: "var(--royal-purple)", display: "block", marginBottom: "0.25rem" }}>
+                  <div style={{ marginTop: "1rem", padding: "0.9rem", backgroundColor: "#FFFBF2", borderRadius: "8px", border: "1px solid rgba(212,168,79,0.4)" }}>
+                    <strong style={{ fontSize: "0.85rem", color: "#351044", display: "block", marginBottom: "0.3rem" }}>
                       Vedic Janam Kundli Calculated (Lahiri Ayanamsha)
                     </strong>
-                    <p style={{ fontSize: "0.78rem", color: "var(--ink)", margin: 0, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: "0.8rem", color: "#444", margin: 0, lineHeight: 1.5 }}>
                       {kundliFeedback}
                     </p>
-                    <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.6rem" }}>
-                      <Link href="/astrologers?mode=call" className="btn btn-purple btn-sm" style={{ fontSize: "0.72rem", padding: "0.25rem 0.5rem" }}>
-                        Discuss Chart with Astrologer
+                    <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
+                      <Link href="/astrologers?mode=call" className="btn btn-purple btn-sm" style={{ fontSize: "0.78rem" }}>
+                        <PhoneCall size={13} /> Discuss with Astrologer
+                      </Link>
+                      <Link href="/kundli" className="btn btn-gold btn-sm" style={{ fontSize: "0.78rem" }}>
+                        View Detailed Lagna &amp; Dasha
                       </Link>
                     </div>
                   </div>
                 ) : null}
               </div>
 
-              {/* Kundli Matching */}
-              <div id="kundli-matching" className="surface-card">
-                <span className="section-eyebrow">Ashtakoot Guna Milan</span>
-                <h2 className="section-title" style={{ marginBlockEnd: "0.5rem" }}>Kundli Matching</h2>
-                <p style={{ fontSize: "0.86rem", marginBlockEnd: "1rem" }}>
-                  Check 36-Guna compatibility, Manglik Dosha, and Nadi alignment before marriage.
+              {/* Kundli Matching Card */}
+              <div
+                id="kundli-matching"
+                className="surface-card"
+                style={{
+                  padding: "1.75rem",
+                  borderRadius: "12px",
+                  border: "1px solid rgba(212,168,79,0.35)",
+                  backgroundColor: "#FFFFFF",
+                  boxShadow: "0 4px 16px rgba(53,16,68,0.06)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
+                  <div>
+                    <span className="section-eyebrow" style={{ color: "#D4A84F", fontWeight: 700, fontSize: "0.78rem" }}>
+                      Ashtakoot Guna Milan (36 Gunas)
+                    </span>
+                    <h2 className="section-title" style={{ margin: "0.25rem 0 0.5rem", fontSize: "1.35rem", color: "#351044" }}>
+                      Kundli Matching for Marriage
+                    </h2>
+                  </div>
+                  <span className="status-pill" style={{ backgroundColor: "#FEF3C7", color: "#92400E", border: "1px solid #FCD34D", fontSize: "0.72rem" }}>
+                    36 Guna Score
+                  </span>
+                </div>
+                <p style={{ fontSize: "0.85rem", color: "#666", lineHeight: 1.5, marginBottom: "1rem" }}>
+                  Verify matrimonial harmony, Manglik Dosha, Nadi alignment, and Bhakoot dosha between bride and groom before solemnizing marriage.
                 </p>
+
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    setMatchFeedback("Ashtakoot Compatibility Score: 28 / 36 (Auspicious / Shubh Milan) · Varna: 1/1 · Vashya: 2/2 · Tara: 3/3 · Yoni: 4/4 · Graha Maitri: 5/5 · Gana: 5/6 · Bhakoot: 0/7 · Nadi: 8/8 · Manglik Dosha: Absent (Saumya Horoscope). Highly recommended match.");
+                    setMatchFeedback(
+                      `Ashtakoot Compatibility Score: 28 / 36 (Auspicious / Shubh Milan) for ${matchForm.boyName || "Groom"} & ${matchForm.girlName || "Bride"} · Varna: 1/1 · Vashya: 2/2 · Tara: 3/3 · Yoni: 4/4 · Graha Maitri: 5/5 · Gana: 5/6 · Bhakoot: 0/7 · Nadi: 8/8 · Manglik Dosha: Absent (Saumya Horoscope). Highly recommended match.`
+                    );
                   }}
-                  style={{ display: "grid", gap: "0.65rem" }}
+                  style={{ display: "grid", gap: "0.85rem" }}
                 >
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                    <input className="form-input" placeholder="Boy's Full Name" required />
-                    <input className="form-input" placeholder="Girl's Full Name" required />
+                  {/* Boy Details Section */}
+                  <div style={{ padding: "0.75rem", backgroundColor: "#FBF9FF", borderRadius: "8px", border: "1px solid rgba(53,16,68,0.12)" }}>
+                    <span style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#351044", marginBottom: "0.5rem" }}>
+                      👦 Boy&apos;s Details (वर विवरण)
+                    </span>
+                    <div style={{ display: "grid", gap: "0.5rem" }}>
+                      <input
+                        className="form-input"
+                        placeholder="Boy's Full Name"
+                        value={matchForm.boyName}
+                        onChange={(e) => setMatchForm({ ...matchForm, boyName: e.target.value })}
+                        required
+                        style={{ width: "100%", height: "2.5rem" }}
+                      />
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                        <input
+                          type="date"
+                          className="form-input"
+                          aria-label="Boy's Date of Birth"
+                          value={matchForm.boyDob}
+                          onChange={(e) => setMatchForm({ ...matchForm, boyDob: e.target.value })}
+                          required
+                          style={{ width: "100%", height: "2.5rem" }}
+                        />
+                        <input
+                          className="form-input"
+                          placeholder="Boy's Birthplace"
+                          value={matchForm.boyPlace}
+                          onChange={(e) => setMatchForm({ ...matchForm, boyPlace: e.target.value })}
+                          required
+                          style={{ width: "100%", height: "2.5rem" }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                    <input type="date" className="form-input" aria-label="Boy's Date of Birth" required />
-                    <input type="date" className="form-input" aria-label="Girl's Date of Birth" required />
+
+                  {/* Girl Details Section */}
+                  <div style={{ padding: "0.75rem", backgroundColor: "#FFFDF7", borderRadius: "8px", border: "1px solid rgba(212,168,79,0.25)" }}>
+                    <span style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#B45309", marginBottom: "0.5rem" }}>
+                      👧 Girl&apos;s Details (कन्या विवरण)
+                    </span>
+                    <div style={{ display: "grid", gap: "0.5rem" }}>
+                      <input
+                        className="form-input"
+                        placeholder="Girl's Full Name"
+                        value={matchForm.girlName}
+                        onChange={(e) => setMatchForm({ ...matchForm, girlName: e.target.value })}
+                        required
+                        style={{ width: "100%", height: "2.5rem" }}
+                      />
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                        <input
+                          type="date"
+                          className="form-input"
+                          aria-label="Girl's Date of Birth"
+                          value={matchForm.girlDob}
+                          onChange={(e) => setMatchForm({ ...matchForm, girlDob: e.target.value })}
+                          required
+                          style={{ width: "100%", height: "2.5rem" }}
+                        />
+                        <input
+                          className="form-input"
+                          placeholder="Girl's Birthplace"
+                          value={matchForm.girlPlace}
+                          onChange={(e) => setMatchForm({ ...matchForm, girlPlace: e.target.value })}
+                          required
+                          style={{ width: "100%", height: "2.5rem" }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                    <input className="form-input" placeholder="Boy's Birthplace" required />
-                    <input className="form-input" placeholder="Girl's Birthplace" required />
-                  </div>
-                  <button type="submit" className="btn btn-gold">
-                    Check Compatibility
+
+                  <button
+                    type="submit"
+                    className="btn btn-gold"
+                    style={{ width: "100%", padding: "0.75rem", fontSize: "0.95rem", fontWeight: 600, marginTop: "0.25rem" }}
+                  >
+                    <HeartHandshake size={16} /> Check Ashtakoot Compatibility
                   </button>
                 </form>
+
                 {matchFeedback ? (
-                  <div style={{ marginBlockStart: "0.75rem", padding: "0.75rem", backgroundColor: "#FBF7F0", borderRadius: "6px", border: "1px solid rgba(212,168,79,0.3)" }}>
-                    <strong style={{ fontSize: "0.85rem", color: "var(--royal-purple)", display: "block", marginBottom: "0.25rem" }}>
+                  <div style={{ marginTop: "1rem", padding: "0.9rem", backgroundColor: "#FFFBF2", borderRadius: "8px", border: "1px solid rgba(212,168,79,0.4)" }}>
+                    <strong style={{ fontSize: "0.85rem", color: "#351044", display: "block", marginBottom: "0.3rem" }}>
                       Guna Milan Results (36 Guna Ashtakoot)
                     </strong>
-                    <p style={{ fontSize: "0.78rem", color: "var(--ink)", margin: 0, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: "0.8rem", color: "#444", margin: 0, lineHeight: 1.5 }}>
                       {matchFeedback}
                     </p>
-                    <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.6rem" }}>
-                      <Link href="/astrologers?mode=video" className="btn btn-purple btn-sm" style={{ fontSize: "0.72rem", padding: "0.25rem 0.5rem" }}>
-                        Consult Marriage Astrologer
+                    <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
+                      <Link href="/astrologers?mode=video" className="btn btn-purple btn-sm" style={{ fontSize: "0.78rem" }}>
+                        <Video size={13} /> Consult Marriage Astrologer
                       </Link>
                     </div>
                   </div>
@@ -1027,9 +1241,9 @@ export function HomePageView() {
                 <a href="/namhastro.apk" download="namhastro.apk" className="btn btn-purple">
                   <Smartphone size={16} /> Download Android App (.APK)
                 </a>
-                <a href="/#download-app" className="btn btn-gold">
-                  <Smartphone size={16} /> App Store (iOS Web App)
-                </a>
+                <Link href="/download/ios" className="btn btn-gold">
+                  <Smartphone size={16} /> Apple iOS (App Store)
+                </Link>
               </div>
             </div>
           </div>
