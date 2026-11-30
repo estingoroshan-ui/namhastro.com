@@ -57,6 +57,9 @@
     box-sizing: border-box;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+    max-width: 100vw;
+    width: 100%;
   }
 
   body,
@@ -103,7 +106,11 @@
     font-family: var(--font-sans);
     font-size: 0.95rem;
     line-height: 1.55;
-    overflow-x: clip;
+    overflow-x: hidden;
+    max-width: 100vw;
+    width: 100%;
+    position: relative;
+    -webkit-overflow-scrolling: touch;
     min-block-size: 100dvh;
   }
 
@@ -964,6 +971,7 @@
   /* Responsive Tables */
   .table-scroll {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background-color: var(--white);
@@ -1065,6 +1073,94 @@
   @media (min-width: 769px) {
     .mobile-bottom-nav {
       display: none;
+    }
+  }
+
+  /* Comprehensive Mobile Responsiveness & Touch Optimization */
+  .header-admin-btn {
+    display: none !important;
+  }
+
+  @media (min-width: 1024px) {
+    .header-admin-btn {
+      display: inline-flex !important;
+    }
+  }
+
+  /* Cart Layout Responsive Grid */
+  .cart-main-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 1024px) {
+    .cart-main-grid {
+      grid-template-columns: 1fr 400px;
+      gap: 2rem;
+    }
+  }
+
+  /* Mobile Small Screen (< 520px) Header Compacting */
+  @media (max-width: 520px) {
+    .header-main {
+      gap: 0.35rem;
+      padding-inline: 0.25rem;
+    }
+    .brand-lockup {
+      gap: 0.4rem;
+    }
+    .brand-lockup img,
+    .brand-lockup svg {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    .brand-name {
+      font-size: 1.15rem;
+    }
+    .brand-sub {
+      font-size: 0.62rem;
+    }
+    .header-bell-btn {
+      display: none !important;
+    }
+    .wallet-btn {
+      padding-block: 0.35rem;
+      padding-inline: 0.5rem;
+      font-size: 0.78rem;
+      gap: 0.2rem;
+    }
+    .wallet-btn svg:last-child {
+      display: none !important;
+    }
+    .mobile-menu-btn {
+      min-inline-size: 2rem;
+      block-size: 2rem;
+    }
+  }
+
+  /* Mobile Screen (< 640px) Surface Cards */
+  @media (max-width: 640px) {
+    .surface-card {
+      padding: 1.1rem !important;
+    }
+  }
+
+  /* iOS Safari Auto-Zoom Prevention on Input Focus */
+  @media (max-width: 768px) {
+    input,
+    select,
+    textarea,
+    .form-input,
+    .form-select {
+      font-size: 16px !important;
+    }
+
+    main,
+    .dash-shell,
+    .site-main {
+      padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
   }
 }

@@ -60,7 +60,7 @@ export default function ContactPage() {
 
         {/* Contact Grid */}
         <section className="container" style={{ marginTop: "2.5rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "2rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "2rem" }}>
             {/* Contact Channels */}
             <div>
               <h2 style={{ fontSize: "1.4rem", color: "#351044", marginBottom: "1rem", fontFamily: "var(--font-serif, serif)" }}>

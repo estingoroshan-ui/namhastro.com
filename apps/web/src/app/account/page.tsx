@@ -1089,7 +1089,7 @@ export default function CustomerDashboardPage() {
                             </div>
                           </div>
 
-                          <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", marginTop: "0.35rem" }}>
                             <button
                               type="button"
                               onClick={() => {

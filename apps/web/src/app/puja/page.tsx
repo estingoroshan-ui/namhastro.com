@@ -552,8 +552,8 @@ return (
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))",
-          gap: "1.75rem"
+          gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))",
+          gap: "1.5rem"
         }}
       >
         {filteredServices.map((service) => {

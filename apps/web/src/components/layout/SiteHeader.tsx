@@ -155,7 +155,7 @@ export function SiteHeader() {
               <option value="HI">हिंदी</option>
             </select>
 
-            <Link href="/account" className="icon-btn" aria-label="Notifications">
+            <Link href="/account" className="icon-btn header-bell-btn" aria-label="Notifications">
               <Bell size={17} />
               <span className="icon-btn-dot">2</span>
             </Link>
@@ -219,14 +219,13 @@ export function SiteHeader() {
 
             <a
               href="/admin"
-              className="login-btn"
+              className="header-admin-btn login-btn"
               style={{
                 backgroundColor: "rgba(53, 16, 68, 0.08)",
                 border: "1px solid rgba(212, 168, 79, 0.5)",
                 color: "var(--royal-purple)",
                 fontWeight: 700,
                 textDecoration: "none",
-                display: "inline-flex",
                 alignItems: "center",
                 gap: "0.35rem",
               }}

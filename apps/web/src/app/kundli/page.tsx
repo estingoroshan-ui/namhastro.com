@@ -126,7 +126,7 @@ export default function KundliPage() {
 
         {/* Kundli Form & Content */}
         <section className="container" style={{ marginTop: "2rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "2rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "1.5rem" }}>
             {/* Input Form Card */}
             <div className="surface-card" style={{ padding: "1.75rem", alignSelf: "start" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
@@ -172,7 +172,7 @@ export default function KundliPage() {
                     <option value="Other">Other</option>
                   </select>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.85rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap: "0.85rem" }}>
                   <div>
                     <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#351044", marginBottom: "0.3rem" }}>
                       Date of Birth *
@@ -261,7 +261,7 @@ export default function KundliPage() {
                         DOB: {chartResult.dob} · TOB: {chartResult.tob} · {chartResult.birthPlace}
                       </span>
                     </div>
-                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                       <button
                         type="button"
                         onClick={() => setActiveTab("planets")}
@@ -311,8 +311,8 @@ export default function KundliPage() {
                   </div>
 
                   {activeTab === "planets" && (
-                    <div style={{ overflowX: "auto" }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+                      <table style={{ width: "100%", minWidth: "480px", borderCollapse: "collapse", fontSize: "0.82rem" }}>
                         <thead>
                           <tr style={{ backgroundColor: "#351044", color: "#FFFFFF", textAlign: "left" }}>
                             <th style={{ padding: "0.6rem 0.75rem" }}>Planet (Graha)</th>

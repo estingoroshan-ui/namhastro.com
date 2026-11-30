@@ -75,7 +75,7 @@ export default function AboutUsPage() {
 
         {/* Core Mission Section */}
         <section className="container" style={{ marginTop: "3rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "2.5rem", alignItems: "center" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "2rem", alignItems: "center" }}>
             <div>
               <span style={{ fontSize: "0.8rem", color: "#D4A84F", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                 Our Sacred Purpose

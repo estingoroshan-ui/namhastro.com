@@ -114,7 +114,7 @@ export default function PanchangPage() {
           </div>
 
           {/* The 5 Pillars of Panchang */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem", marginBottom: "2rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "1.5rem", marginBottom: "2rem" }}>
             {/* Primary Limbs */}
             <div className="surface-card" style={{ padding: "1.75rem" }}>
               <h3 style={{ fontSize: "1.15rem", color: "#351044", marginBottom: "1.25rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -192,7 +192,7 @@ export default function PanchangPage() {
           </div>
 
           {/* Shubh & Ashubh Muhurats Table */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.5rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "1.5rem" }}>
             {/* Shubh Muhurats */}
             <div className="surface-card" style={{ padding: "1.75rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>

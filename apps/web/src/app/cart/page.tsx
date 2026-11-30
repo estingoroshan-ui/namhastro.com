@@ -433,14 +433,7 @@ export default function CartAndCheckoutPage() {
           </div>
         ) : (
           /* Cart & Checkout Two-Column Grid */
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 420px",
-              gap: "2rem",
-              alignItems: "start"
-            }}
-          >
+          <div className="cart-main-grid">
             {/* Left Column: Cart Items & Delivery Address */}
             <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
               {/* Cart Items List */}
@@ -468,7 +461,8 @@ export default function CartAndCheckoutPage() {
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "1rem",
+                        flexWrap: "wrap",
+                        gap: "0.85rem",
                         paddingBottom: "1rem",
                         borderBottom: "1px solid rgba(255, 255, 255, 0.08)"
                       }}
@@ -542,7 +536,7 @@ export default function CartAndCheckoutPage() {
                   <Truck size={18} color="#D4A84F" /> Delivery Address
                 </h3>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))", gap: "0.85rem" }}>
                   <div>
                     <label style={{ fontSize: "0.75rem", color: "rgba(255, 249, 240, 0.65)" }}>Full Name *</label>
                     <input
@@ -600,7 +594,7 @@ export default function CartAndCheckoutPage() {
                   />
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.85rem", marginTop: "0.85rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))", gap: "0.85rem", marginTop: "0.85rem" }}>
                   <div>
                     <label style={{ fontSize: "0.75rem", color: "rgba(255, 249, 240, 0.65)" }}>City</label>
                     <input

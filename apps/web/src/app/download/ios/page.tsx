@@ -97,7 +97,7 @@ export default function IosAppComingSoonPage() {
 
         {/* Pre-Registration & Instant PWA Access Grid */}
         <section className="container" style={{ marginTop: "2.5rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "2rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "2rem" }}>
             {/* VIP Pre-Registration Card */}
             <div id="notify-form" className="surface-card" style={{ padding: "2rem", borderRadius: "12px", border: "1px solid rgba(212,168,79,0.4)", backgroundColor: "#FFFFFF", boxShadow: "0 6px 24px rgba(53,16,68,0.06)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.25rem" }}>

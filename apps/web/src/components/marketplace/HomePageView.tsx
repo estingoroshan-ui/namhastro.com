@@ -645,7 +645,7 @@ export function HomePageView() {
         {/* 15 & 16. Free Janam Kundli + Kundli Matching */}
         <section id="free-kundli" className="mp-section" style={{ backgroundColor: "#FDFBF7", padding: "3rem 0" }}>
           <div className="container">
-            <div style={{ display: "grid", gap: "2rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 22rem), 1fr))", alignItems: "start" }}>
+            <div style={{ display: "grid", gap: "2rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))", alignItems: "start" }}>
               {/* Free Janam Kundli Card */}
               <div
                 className="surface-card"
@@ -715,7 +715,7 @@ export function HomePageView() {
                     />
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.75rem" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap: "0.75rem" }}>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
                         Date of Birth *
@@ -841,7 +841,7 @@ export function HomePageView() {
                         required
                         style={{ width: "100%", height: "2.5rem" }}
                       />
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap: "0.5rem" }}>
                         <input
                           type="date"
                           className="form-input"
@@ -877,7 +877,7 @@ export function HomePageView() {
                         required
                         style={{ width: "100%", height: "2.5rem" }}
                       />
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap: "0.5rem" }}>
                         <input
                           type="date"
                           className="form-input"
