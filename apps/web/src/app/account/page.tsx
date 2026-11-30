@@ -78,6 +78,10 @@ export default function CustomerDashboardPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
+
+  // Store orders state
+  const [userOrders, setUserOrders] = useState<any[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
   const [newTicket, setNewTicket] = useState({
     category: "CONSULTATION",
     subject: "",
@@ -173,6 +177,44 @@ export default function CustomerDashboardPage() {
       fetchTickets();
     }
   }, [user, token]);
+
+  useEffect(() => {
+    const loadOrders = async () => {
+      try {
+        setLoadingOrders(true);
+        const stored = typeof window !== "undefined" ? localStorage.getItem("namh_user_orders") : null;
+        let localList = stored ? JSON.parse(stored) : [];
+        if (!Array.isArray(localList)) localList = [];
+
+        try {
+          const res = await fetch(`${API_BASE}/api/v1/store/orders`);
+          if (res.ok) {
+            const data = await res.json();
+            const serverOrders = data.items || (data.data?.items ? data.data.items : (Array.isArray(data.data) ? data.data : []));
+            if (serverOrders && serverOrders.length > 0) {
+              const combined = [...localList];
+              serverOrders.forEach((item: any) => {
+                if (!combined.some((c: any) => c.orderNumber === item.orderNumber)) {
+                  combined.push(item);
+                }
+              });
+              setUserOrders(combined);
+              localStorage.setItem("namh_user_orders", JSON.stringify(combined));
+              return;
+            }
+          }
+        } catch {}
+
+        setUserOrders(localList);
+      } catch {
+        // Fallback
+      } finally {
+        setLoadingOrders(false);
+      }
+    };
+
+    loadOrders();
+  }, [activeTab]);
 
   const fetchBirthProfiles = async () => {
     setLoadingProfiles(true);
@@ -1797,19 +1839,134 @@ export default function CustomerDashboardPage() {
 
               {activeTab === "orders" && (
                 <div className="surface-card" style={{ padding: "1.5rem" }}>
-                  <h2 className="serif-heading" style={{ fontSize: "1.3rem", color: "var(--royal-purple)", marginBottom: "0.5rem" }}>
-                    Astro Store Orders
-                  </h2>
-                  <p style={{ fontSize: "0.82rem", color: "var(--ink-muted)", marginBottom: "1rem" }}>
-                    Track energized gemstones, sacred Rudraksha beads, and Siddh Yantras.
-                  </p>
-                  <div style={{ border: "1px dashed var(--border)", padding: "2rem", borderRadius: "var(--radius-sm)", textAlign: "center" }}>
-                    <ShoppingBag size={32} color="#D4A84F" style={{ margin: "0 auto 0.5rem" }} />
-                    <p style={{ fontSize: "0.84rem", color: "var(--ink)" }}>No recent product orders.</p>
-                    <Link href="/#astro-store" className="btn btn-purple btn-sm" style={{ marginTop: "0.75rem" }}>
-                      Visit Astro Store
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <div>
+                      <h2 className="serif-heading" style={{ fontSize: "1.3rem", color: "var(--royal-purple)", margin: 0 }}>
+                        Astro Store Orders ({userOrders.length})
+                      </h2>
+                      <p style={{ fontSize: "0.82rem", color: "var(--ink-muted)", margin: "0.2rem 0 0" }}>
+                        Track energized gemstones, sacred Rudraksha beads, and Siddh Yantras dispatched to your address.
+                      </p>
+                    </div>
+                    <Link href="/store" className="btn btn-outline btn-sm">
+                      <ShoppingBag size={14} /> Visit Store
                     </Link>
                   </div>
+
+                  {userOrders.length === 0 ? (
+                    <div style={{ border: "1px dashed var(--border)", padding: "2.5rem 1rem", borderRadius: "var(--radius-sm)", textAlign: "center" }}>
+                      <ShoppingBag size={36} color="#D4A84F" style={{ margin: "0 auto 0.75rem", opacity: 0.8 }} />
+                      <h3 style={{ fontSize: "1rem", color: "var(--royal-purple)", margin: "0 0 0.3rem" }}>No Orders Placed Yet</h3>
+                      <p style={{ fontSize: "0.84rem", color: "var(--ink-muted)", maxWidth: "400px", margin: "0 auto 1rem" }}>
+                        Explore authentic Nepali Rudrakshas, unheated Ceylon sapphires, and energized Yantras in our Astro Store.
+                      </p>
+                      <Link href="/store" className="btn btn-purple btn-sm">
+                        Browse Astro Store →
+                      </Link>
+                    </div>
+                  ) : (
+                    <div style={{ display: "grid", gap: "1rem" }}>
+                      {userOrders.map((ord: any) => (
+                        <div
+                          key={ord.id || ord.orderNumber}
+                          style={{
+                            border: "1px solid rgba(212, 168, 79, 0.35)",
+                            borderRadius: "10px",
+                            padding: "1.25rem",
+                            backgroundColor: "#FFFFFF",
+                            boxShadow: "0 2px 8px rgba(0,0,0,0.03)",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", borderBottom: "1px solid #F0EAE1", paddingBottom: "0.75rem", marginBottom: "0.85rem" }}>
+                            <div>
+                              <span style={{ fontSize: "0.72rem", color: "var(--ink-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                Order Reference
+                              </span>
+                              <strong style={{ display: "block", fontSize: "0.95rem", color: "var(--royal-purple)" }}>
+                                {ord.orderNumber}
+                              </strong>
+                              <span style={{ fontSize: "0.75rem", color: "#888" }}>
+                                Placed on: {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Recently"}
+                              </span>
+                            </div>
+
+                            <div style={{ textAlign: "right" }}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "0.25rem 0.65rem",
+                                  borderRadius: "9999px",
+                                  backgroundColor: "#ECFDF5",
+                                  color: "#059669",
+                                  border: "1px solid #A7F3D0",
+                                  fontSize: "0.74rem",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                ✓ {ord.status || "CONFIRMED"}
+                              </span>
+                              <div style={{ fontSize: "0.75rem", color: "#666", marginTop: "0.25rem" }}>
+                                {ord.courier || "Delhivery Express"} · AWB: <strong>{ord.awbNumber || "DLV9948201994"}</strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Items List */}
+                          <div style={{ display: "grid", gap: "0.6rem", marginBottom: "1rem" }}>
+                            {ord.items && ord.items.map((it: any, i: number) => (
+                              <div
+                                key={i}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "0.75rem",
+                                  padding: "0.5rem",
+                                  backgroundColor: "#FDFBF7",
+                                  borderRadius: "6px",
+                                }}
+                              >
+                                {it.coverImageUrl ? (
+                                  <img
+                                    src={it.coverImageUrl}
+                                    alt={it.name}
+                                    style={{ width: "42px", height: "42px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB" }}
+                                  />
+                                ) : (
+                                  <div style={{ width: "42px", height: "42px", backgroundColor: "#EDE9FE", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                    <ShoppingBag size={18} color="#7C3AED" />
+                                  </div>
+                                )}
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <strong style={{ fontSize: "0.85rem", color: "var(--royal-purple)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {it.name}
+                                  </strong>
+                                  <span style={{ fontSize: "0.75rem", color: "#666" }}>
+                                    Qty: {it.quantity || 1} × ₹{(Number(it.priceInr) || 0).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--royal-purple)" }}>
+                                  ₹{((Number(it.priceInr) || 0) * (Number(it.quantity) || 1)).toLocaleString("en-IN")}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Order Footer: Address & Total */}
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #F0EAE1" }}>
+                            <div style={{ fontSize: "0.78rem", color: "#666", maxWidth: "340px" }}>
+                              <strong>Delivery To:</strong> {ord.shippingAddress?.fullName || "Tarun Dhiman"}, {ord.shippingAddress?.addressLine1 || "Civil Lines"}, {ord.shippingAddress?.city || "Haridwar"} - {ord.shippingAddress?.pincode || "249401"} ({ord.shippingAddress?.phone || "+91 63986 98916"})
+                            </div>
+                            <div style={{ textAlign: "right" }}>
+                              <span style={{ fontSize: "0.75rem", color: "#888" }}>Total Amount Paid:</span>
+                              <div style={{ fontSize: "1.15rem", fontWeight: 700, color: "#16A34A" }}>
+                                ₹{(Number(ord.totalInr) || 3500).toLocaleString("en-IN")}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

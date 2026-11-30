@@ -89,7 +89,7 @@ export default function CustomerWalletPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [viewInvoice, setViewInvoice] = useState<InvoiceItem | null>(null);
 
-  // Sync wallet balance whenever auth user updates
+  // Sync wallet balance whenever auth user updates or component mounts
   useEffect(() => {
     if (user?.wallet) {
       setWalletBalance({
@@ -99,7 +99,8 @@ export default function CustomerWalletPage() {
         totalBalanceInr: user.wallet.totalBalanceInr,
       });
     }
-  }, [user]);
+    fetchWalletData();
+  }, [user, token]);
 
   // Load Razorpay script dynamically
   useEffect(() => {

@@ -186,10 +186,35 @@ export default function AstroStorePage() {
   const [sortBy, setSortBy] = useState<"featured" | "price_asc" | "price_desc">("featured");
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [cartCount, setCartCount] = useState<number>(0);
+  const [cartProductIds, setCartProductIds] = useState<Set<string>>(new Set());
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
+
+  const syncCart = () => {
+    try {
+      const stored = localStorage.getItem("namh_local_cart");
+      if (stored) {
+        const list = JSON.parse(stored);
+        if (Array.isArray(list)) {
+          const ids = new Set<string>(list.map((it: any) => String(it.productId || it.id)));
+          setCartProductIds(ids);
+          setCartCount(list.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0));
+          return;
+        }
+      }
+      setCartProductIds(new Set());
+      setCartCount(0);
+    } catch {
+      setCartProductIds(new Set());
+      setCartCount(0);
+    }
+  };
 
   // Load live data & cart count
   useEffect(() => {
+    syncCart();
+    window.addEventListener("cart-updated", syncCart);
+    window.addEventListener("storage", syncCart);
+
     // 1. Immediately hydrate products from localStorage if available
     try {
       const localProds = localStorage.getItem("namh_store_products");
@@ -240,21 +265,25 @@ export default function AstroStorePage() {
       }
     }
     loadStore();
+    return () => {
+      window.removeEventListener("cart-updated", syncCart);
+      window.removeEventListener("storage", syncCart);
+    };
   }, []);
 
   const handleAddToCart = async (product: Product) => {
     setAddedProductId(product.id);
-    setCartCount((prev) => prev + 1);
 
-    // Save item to localStorage cart for offline/demo robustness
+    // Save item to localStorage cart for persistent cart robustness
     try {
       const stored = localStorage.getItem("namh_local_cart");
       const list = stored ? JSON.parse(stored) : [];
-      const existing = list.find((it: any) => it.productId === product.id);
+      const existing = list.find((it: any) => String(it.productId) === String(product.id));
       if (existing) {
         existing.quantity += 1;
       } else {
         list.push({
+          id: `ci-${Date.now()}`,
           productId: product.id,
           name: product.name,
           priceInr: (product.salePricePaise || product.regularPricePaise) / 100,
@@ -263,23 +292,25 @@ export default function AstroStorePage() {
         });
       }
       localStorage.setItem("namh_local_cart", JSON.stringify(list));
+      window.dispatchEvent(new Event("cart-updated"));
+      syncCart();
 
-      const token = localStorage.getItem("namh_access_token");
+      const token = localStorage.getItem("namh_access_token") || localStorage.getItem("namh_auth_token");
       if (token) {
-        await fetch("http://127.0.0.1:4000/api/v1/store/cart/add", {
+        await fetch(`${API_BASE}/api/v1/store/cart/add`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({ productId: product.id, quantity: 1 })
-        });
+        }).catch(() => null);
       }
     } catch (e) {
       // Ignore
     }
 
-    setTimeout(() => setAddedProductId(null), 2000);
+    setTimeout(() => setAddedProductId(null), 1500);
   };
 
   // Filter and sort
@@ -666,35 +697,75 @@ export default function AstroStorePage() {
                       )}
                     </div>
 
-                    <button
-                      onClick={() => handleAddToCart(product)}
-                      style={{
-                        background: isJustAdded
-                          ? "#10B981"
-                          : "linear-gradient(135deg, #D4A84F 0%, #B8860B 100%)",
-                        border: "none",
-                        borderRadius: "8px",
-                        padding: "0.65rem 1rem",
-                        color: "#1A0524",
-                        fontSize: "0.85rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.4rem",
-                        transition: "all 0.2s"
-                      }}
-                    >
-                      {isJustAdded ? (
-                        <>
-                          <CheckCircle size={15} color="#1A0524" /> Added!
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart size={15} /> Add to Cart
-                        </>
-                      )}
-                    </button>
+                    {cartProductIds.has(String(product.id)) ? (
+                      <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                        <Link
+                          href="/cart"
+                          style={{
+                            background: "#10B981",
+                            borderRadius: "8px",
+                            padding: "0.6rem 0.85rem",
+                            color: "#FFFFFF",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            textDecoration: "none",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.35rem"
+                          }}
+                          title="View in Shopping Cart"
+                        >
+                          <CheckCircle size={15} /> In Cart →
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToCart(product)}
+                          style={{
+                            background: "rgba(212, 168, 79, 0.2)",
+                            border: "1px solid #D4A84F",
+                            borderRadius: "8px",
+                            padding: "0.6rem 0.65rem",
+                            color: "#F8D677",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer"
+                          }}
+                          title="Add one more"
+                        >
+                          +1
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => handleAddToCart(product)}
+                        style={{
+                          background: isJustAdded
+                            ? "#10B981"
+                            : "linear-gradient(135deg, #D4A84F 0%, #B8860B 100%)",
+                          border: "none",
+                          borderRadius: "8px",
+                          padding: "0.65rem 1rem",
+                          color: "#1A0524",
+                          fontSize: "0.85rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.4rem",
+                          transition: "all 0.2s"
+                        }}
+                      >
+                        {isJustAdded ? (
+                          <>
+                            <CheckCircle size={15} color="#1A0524" /> Added!
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingCart size={15} /> Add to Cart
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

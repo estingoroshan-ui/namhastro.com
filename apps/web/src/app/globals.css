@@ -47,6 +47,12 @@
 }
 
 @layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   html {
     box-sizing: border-box;
     scroll-behavior: smooth;
@@ -802,6 +808,8 @@
 
   .form-input,
   .form-select {
+    box-sizing: border-box;
+    max-inline-size: 100%;
     inline-size: 100%;
     padding-block: 0.62rem;
     padding-inline: 0.85rem;

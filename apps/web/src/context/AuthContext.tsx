@@ -237,9 +237,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const fallbackUser: CustomerUser = {
       id: "usr_" + Math.random().toString(36).substring(2, 8),
-      fullName: identifier.split("@")[0] || "Devotee User",
-      email: identifier.includes("@") ? identifier : `${identifier}@namhastro.com`,
-      phone: identifier.match(/^\d+$/) ? identifier : "+91 9988776655",
+      fullName: identifier.includes("@") ? identifier.split("@")[0] : (identifier || ""),
+      email: identifier.includes("@") ? identifier : "",
+      phone: identifier.match(/^\d+$/) ? identifier : "",
       role: "CUSTOMER",
       status: "ACTIVE",
       preferredLanguage: "hi",
@@ -250,11 +250,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       profile: {
         avatarUrl: null,
-        dateOfBirth: "1994-11-26",
-        birthPlace: "New Delhi, India",
-        currentCity: "New Delhi",
-        gender: "Male",
-        maritalStatus: "Single",
+        dateOfBirth: null,
+        timeOfBirth: null,
+        birthPlace: null,
+        currentCity: null,
+        gender: "",
+        maritalStatus: "",
       },
     };
     const demoToken = "token_" + Date.now();
@@ -300,7 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       id: "usr_" + Math.random().toString(36).substring(2, 8),
       fullName: regData.fullName,
       email: regData.email,
-      phone: regData.phone || "+91 9988776655",
+      phone: regData.phone || "",
       role: "CUSTOMER",
       status: "ACTIVE",
       preferredLanguage: "hi",
@@ -311,11 +312,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       profile: {
         avatarUrl: null,
-        dateOfBirth: "1994-11-26",
-        birthPlace: "New Delhi, India",
-        currentCity: "New Delhi",
-        gender: "Male",
-        maritalStatus: "Single",
+        dateOfBirth: null,
+        timeOfBirth: null,
+        birthPlace: null,
+        currentCity: null,
+        gender: "",
+        maritalStatus: "",
       },
     };
     const demoToken = "token_" + Date.now();

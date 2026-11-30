@@ -314,7 +314,8 @@ function AdminDashboardInner({ initialTab }: { initialTab?: string }) {
       }
       if (custRes && custRes.ok) {
         const d = await custRes.json();
-        if (d.success && d.data?.items?.length > 0) setCustomers(d.data.items);
+        const items = d.data?.items || d.items || (Array.isArray(d.data) ? d.data : []);
+        if (items.length > 0) setCustomers(items);
       }
       if (dispRes && dispRes.ok) {
         const d = await dispRes.json();

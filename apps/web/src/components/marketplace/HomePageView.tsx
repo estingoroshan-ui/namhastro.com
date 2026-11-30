@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { ASTROLOGY_SPECIALISATIONS } from "@namhastro/shared";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { calculateVedicBirthChart } from "@/lib/vedicCalculations";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { AstrologerCard } from "@/components/marketplace/AstrologerCard";
@@ -87,11 +88,15 @@ export function HomePageView() {
 
   useEffect(() => {
     if (user) {
+      const userDob = (user as any).profile?.dateOfBirth;
+      const isDummyDob = !userDob || userDob === "1994-11-26" || userDob === "1995-05-15";
+      const isPlaceholderName = !user.fullName || /devotee/i.test(user.fullName) || user.fullName === "Customer";
+
       setKundliForm((prev) => ({
-        name: prev.name || user.fullName || "",
-        dob: prev.dob || (user as any).profile?.dateOfBirth || "",
-        tob: prev.tob || (user as any).profile?.timeOfBirth || "",
-        birthPlace: prev.birthPlace || (user as any).profile?.birthPlace || "",
+        name: isPlaceholderName ? "" : (user.fullName || prev.name || ""),
+        dob: isDummyDob ? "" : (userDob || prev.dob || ""),
+        tob: (user as any).profile?.timeOfBirth && (user as any).profile.timeOfBirth !== "08:45" ? (user as any).profile.timeOfBirth : prev.tob,
+        birthPlace: (user as any).profile?.birthPlace && (user as any).profile.birthPlace !== "New Delhi, India" ? (user as any).profile.birthPlace : prev.birthPlace,
       }));
     }
   }, [user]);
@@ -640,7 +645,7 @@ export function HomePageView() {
         {/* 15 & 16. Free Janam Kundli + Kundli Matching */}
         <section id="free-kundli" className="mp-section" style={{ backgroundColor: "#FDFBF7", padding: "3rem 0" }}>
           <div className="container">
-            <div style={{ display: "grid", gap: "2rem", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", alignItems: "start" }}>
+            <div style={{ display: "grid", gap: "2rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 22rem), 1fr))", alignItems: "start" }}>
               {/* Free Janam Kundli Card */}
               <div
                 className="surface-card"
@@ -650,6 +655,7 @@ export function HomePageView() {
                   border: "1px solid rgba(212,168,79,0.35)",
                   backgroundColor: "#FFFFFF",
                   boxShadow: "0 4px 16px rgba(53,16,68,0.06)",
+                  boxSizing: "border-box",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
@@ -676,15 +682,21 @@ export function HomePageView() {
                 {user && (
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.75rem", backgroundColor: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "0.75rem", color: "#166534", marginBottom: "1rem" }}>
                     <User size={13} />
-                    <span>Logged in as <strong>{user.fullName || "User"}</strong> — Birth details prefilled.</span>
+                    <span>Logged in as <strong>{kundliForm.name || user.fullName || "User"}</strong></span>
                   </div>
                 )}
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const computed = calculateVedicBirthChart(
+                      kundliForm.dob,
+                      kundliForm.tob || "12:00",
+                      kundliForm.birthPlace || "India",
+                      kundliForm.name || "Devotee"
+                    );
                     setKundliFeedback(
-                      `Lagna: Taurus (Vrishabha 14°22') · Moon Sign: Leo (Simha) · Nakshatra: Magha (Pada 2) · Planetary Balance: Exalted Sun in 10th House, Jupiter in 9th (Bhagya Sthana) · Current Mahadasha: Mercury-Venus (Auspicious period for Career & Growth). Complete Vedic Birth Chart generated for ${kundliForm.name || "Devotee"}.`
+                      `Lagna: ${computed.lagnaSign} (${computed.lagnaDegree}) · Moon Sign: ${computed.moonSign} · Nakshatra: ${computed.nakshatra} (Pada ${computed.nakshatraPada}) · Current Mahadasha: ${computed.currentDasha.major} (${computed.currentDasha.span}) · Manglik: ${computed.doshas.manglik.isManglik ? "Yes (Manglik)" : "Nil (No Dosha)"}. Vedic Birth Chart calculated for ${computed.fullName}.`
                     );
                   }}
                   style={{ display: "grid", gap: "0.85rem" }}
@@ -703,7 +715,7 @@ export function HomePageView() {
                     />
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.75rem" }}>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#351044", marginBottom: "0.25rem" }}>
                         Date of Birth *

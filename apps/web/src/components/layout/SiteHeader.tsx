@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Bell,
   BookOpen,
@@ -19,6 +19,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Smartphone,
   Sparkles,
   Sun,
@@ -55,6 +56,34 @@ export function SiteHeader() {
   const [searchQuery, setSearchQuery] = useState("");
   const [language, setLanguage] = useState("EN");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cartCount, setCartCount] = useState<number>(0);
+
+  useEffect(() => {
+    const updateCount = () => {
+      try {
+        const stored = localStorage.getItem("namh_local_cart");
+        if (stored) {
+          const list = JSON.parse(stored);
+          if (Array.isArray(list)) {
+            const count = list.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
+            setCartCount(count);
+            return;
+          }
+        }
+        setCartCount(0);
+      } catch {
+        setCartCount(0);
+      }
+    };
+
+    updateCount();
+    window.addEventListener("cart-updated", updateCount);
+    window.addEventListener("storage", updateCount);
+    return () => {
+      window.removeEventListener("cart-updated", updateCount);
+      window.removeEventListener("storage", updateCount);
+    };
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +158,40 @@ export function SiteHeader() {
             <Link href="/account" className="icon-btn" aria-label="Notifications">
               <Bell size={17} />
               <span className="icon-btn-dot">2</span>
+            </Link>
+
+            <Link
+              href="/cart"
+              className="icon-btn"
+              title="Shopping Cart & Checkout"
+              aria-label={`Shopping cart with ${cartCount} items`}
+              style={{ position: "relative" }}
+            >
+              <ShoppingCart size={17} />
+              {cartCount > 0 && (
+                <span
+                  style={{
+                    position: "absolute",
+                    top: "-4px",
+                    right: "-4px",
+                    backgroundColor: "#D4A84F",
+                    color: "#351044",
+                    fontSize: "0.68rem",
+                    fontWeight: 800,
+                    borderRadius: "9999px",
+                    minWidth: "18px",
+                    height: "18px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "0 4px",
+                    border: "2px solid #FFFFFF",
+                    boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
+                  }}
+                >
+                  {cartCount}
+                </span>
+              )}
             </Link>
 
             <Link href="/account/wallet" className="wallet-btn" aria-label="Wallet Balance">
@@ -325,6 +388,14 @@ export function SiteHeader() {
                 background: "var(--ivory)",
               }}
             >
+              <a
+                href="/cart"
+                className="btn btn-gold"
+                onClick={() => setDrawerOpen(false)}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem" }}
+              >
+                <ShoppingCart size={16} /> Shopping Cart ({cartCount})
+              </a>
               <a
                 href="/account"
                 className="btn btn-purple"
