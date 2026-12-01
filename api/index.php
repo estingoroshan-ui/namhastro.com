@@ -36,6 +36,117 @@ function saveJson($file, $data) {
     file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 }
 
+function getBearerToken() {
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $auth = $headers['Authorization'] ?? $headers['authorization'] ?? ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+    if (preg_match('/Bearer\s+(.+)$/i', $auth, $m)) {
+        return trim($m[1]);
+    }
+    return '';
+}
+
+function resolveUserId($body, $dataDir) {
+    $token = getBearerToken();
+    if ($token) {
+        $tokens = loadJson($dataDir . '/tokens.json', []);
+        if (!empty($tokens[$token])) {
+            return $tokens[$token];
+        }
+    }
+    if (!empty($_GET['userId'])) {
+        return preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['userId']);
+    }
+    if (!empty($body['userId'])) {
+        return preg_replace('/[^a-zA-Z0-9_-]/', '', $body['userId']);
+    }
+    if (!empty($body['phone'])) {
+        return 'usr_' . substr(md5($body['phone']), 0, 8);
+    }
+    $users = loadJson($dataDir . '/users.json', []);
+    if (!empty($users)) {
+        $first = reset($users);
+        if (!empty($first['id'])) return $first['id'];
+    }
+    return 'usr_namh_demo';
+}
+
+function loadUserWalletState($userId, $dataDir) {
+    $walletsFile = $dataDir . '/wallets.json';
+    $wallets = loadJson($walletsFile, []);
+    if (isset($wallets[$userId]) && is_array($wallets[$userId])) {
+        return $wallets[$userId];
+    }
+    $users = loadJson($dataDir . '/users.json', []);
+    $u = $users[$userId] ?? null;
+    $paid = floatval($u['wallet']['paidBalanceInr'] ?? 100.0);
+    $promo = floatval($u['wallet']['promoBalanceInr'] ?? 50.0);
+    $customerName = !empty($u['fullName']) ? $u['fullName'] : 'Devotee Customer';
+
+    return [
+        'wallet' => [
+            'currency' => 'INR',
+            'paidBalanceInr' => $paid,
+            'promoBalanceInr' => $promo,
+            'totalBalanceInr' => $paid + $promo,
+        ],
+        'transactions' => [
+            [
+                'id' => 'tx_init_1',
+                'idempotencyKey' => 'idemp_promo_50',
+                'type' => 'CREDIT_PROMO',
+                'amountInr' => number_format($promo, 2, '.', ''),
+                'balanceAfterInr' => number_format($paid + $promo, 2, '.', ''),
+                'referenceType' => 'WELCOME_BONUS',
+                'description' => 'Welcome Promotional Credit (₹1/min Offer)',
+                'createdAt' => date('Y-m-d H:i:s', strtotime('-1 day'))
+            ],
+            [
+                'id' => 'tx_init_2',
+                'idempotencyKey' => 'idemp_paid_100',
+                'type' => 'CREDIT_PAID',
+                'amountInr' => number_format($paid, 2, '.', ''),
+                'balanceAfterInr' => number_format($paid, 2, '.', ''),
+                'referenceType' => 'INTRO_RECHARGE',
+                'description' => 'Introductory Consultation Balance',
+                'createdAt' => date('Y-m-d H:i:s', strtotime('-2 days'))
+            ]
+        ],
+        'invoices' => [
+            [
+                'id' => 'inv_init_1',
+                'invoiceNumber' => 'INV-NAMH-' . date('Y') . '-001',
+                'orderId' => 'ord_welcome_100',
+                'customerName' => $customerName,
+                'customerGstin' => null,
+                'sacCode' => '998399',
+                'taxableAmountInr' => '100.00',
+                'cgstInr' => '9.00',
+                'sgstInr' => '9.00',
+                'totalAmountInr' => '118.00',
+                'issuedAt' => date('Y-m-d H:i:s', strtotime('-2 days'))
+            ]
+        ]
+    ];
+}
+
+function saveUserWalletState($userId, $state, $dataDir) {
+    $walletsFile = $dataDir . '/wallets.json';
+    $wallets = loadJson($walletsFile, []);
+    $wallets[$userId] = $state;
+    saveJson($walletsFile, $wallets);
+
+    $usersFile = $dataDir . '/users.json';
+    $users = loadJson($usersFile, []);
+    if (isset($users[$userId])) {
+        $users[$userId]['wallet'] = [
+            'paidBalanceInr' => floatval($state['wallet']['paidBalanceInr']),
+            'promoBalanceInr' => floatval($state['wallet']['promoBalanceInr']),
+            'totalBalanceInr' => floatval($state['wallet']['totalBalanceInr']),
+        ];
+        saveJson($usersFile, $users);
+    }
+}
+
 // -------------------------------------------------------------
 // 1. Auth: Send OTP
 // -------------------------------------------------------------
@@ -104,6 +215,18 @@ if ($path === 'auth/otp/verify' && $method === 'POST') {
     saveJson($usersFile, $users);
 
     $token = 'namh_token_' . bin2hex(random_bytes(16));
+    $tokensFile = $dataDir . '/tokens.json';
+    $tokens = loadJson($tokensFile, []);
+    $tokens[$token] = $userId;
+    saveJson($tokensFile, $tokens);
+
+    $walletState = loadUserWalletState($userId, $dataDir);
+    $user['wallet'] = [
+        'paidBalanceInr' => floatval($walletState['wallet']['paidBalanceInr']),
+        'promoBalanceInr' => floatval($walletState['wallet']['promoBalanceInr']),
+        'totalBalanceInr' => floatval($walletState['wallet']['totalBalanceInr']),
+    ];
+
     echo json_encode([
         'success' => true,
         'tokens' => [
@@ -119,17 +242,21 @@ if ($path === 'auth/otp/verify' && $method === 'POST') {
 // 3. Auth: Current User Profile (auth/me)
 // -------------------------------------------------------------
 if ($path === 'auth/me' && $method === 'GET') {
-    $headers = getallheaders();
-    $auth = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-    
+    $userId = resolveUserId($body, $dataDir);
     $usersFile = $dataDir . '/users.json';
     $users = loadJson($usersFile, []);
-    $firstUser = !empty($users) ? reset($users) : null;
+    $matchedUser = $users[$userId] ?? (!empty($users) ? reset($users) : null);
 
-    if ($firstUser) {
+    if ($matchedUser) {
+        $walletState = loadUserWalletState($matchedUser['id'], $dataDir);
+        $matchedUser['wallet'] = [
+            'paidBalanceInr' => floatval($walletState['wallet']['paidBalanceInr']),
+            'promoBalanceInr' => floatval($walletState['wallet']['promoBalanceInr']),
+            'totalBalanceInr' => floatval($walletState['wallet']['totalBalanceInr']),
+        ];
         echo json_encode([
             'success' => true,
-            'user' => $firstUser
+            'user' => $matchedUser
         ]);
         exit();
     }
@@ -485,95 +612,188 @@ if (strpos($path, 'wallet/packages') === 0) {
 }
 
 if (strpos($path, 'wallet/balance') === 0) {
+    $userId = resolveUserId($body, $dataDir);
+    $state = loadUserWalletState($userId, $dataDir);
     echo json_encode([
         'success' => true,
-        'data' => [
-            'currency' => 'INR',
-            'paidBalanceInr' => 100.0,
-            'promoBalanceInr' => 50.0,
-            'totalBalanceInr' => 150.0
-        ]
+        'data' => $state['wallet']
     ]);
     exit();
 }
 
 if (strpos($path, 'wallet/transactions') === 0) {
+    $userId = resolveUserId($body, $dataDir);
+    $state = loadUserWalletState($userId, $dataDir);
     echo json_encode([
         'success' => true,
         'data' => [
-            'transactions' => [
-                [
-                    'id' => 'tx_init_1',
-                    'idempotencyKey' => 'idemp_promo_50',
-                    'type' => 'CREDIT_PROMO',
-                    'amountInr' => '50.00',
-                    'balanceAfterInr' => '150.00',
-                    'referenceType' => 'WELCOME_BONUS',
-                    'description' => 'Welcome Promotional Credit (₹1/min Offer)',
-                    'createdAt' => date('Y-m-d H:i:s', strtotime('-1 day'))
-                ],
-                [
-                    'id' => 'tx_init_2',
-                    'idempotencyKey' => 'idemp_paid_100',
-                    'type' => 'CREDIT_PAID',
-                    'amountInr' => '100.00',
-                    'balanceAfterInr' => '100.00',
-                    'referenceType' => 'INTRO_RECHARGE',
-                    'description' => 'Introductory Consultation Balance',
-                    'createdAt' => date('Y-m-d H:i:s', strtotime('-2 days'))
-                ]
-            ]
+            'transactions' => $state['transactions']
         ]
     ]);
     exit();
 }
 
 if (strpos($path, 'wallet/invoices') === 0) {
+    $userId = resolveUserId($body, $dataDir);
+    $state = loadUserWalletState($userId, $dataDir);
     echo json_encode([
         'success' => true,
-        'data' => [
-            [
-                'id' => 'inv_init_1',
-                'invoiceNumber' => 'INV-NAMH-' . date('Y') . '-001',
-                'orderId' => 'ord_welcome_100',
-                'customerName' => 'Devotee Customer',
-                'customerGstin' => null,
-                'sacCode' => '998399',
-                'taxableAmountInr' => '100.00',
-                'cgstInr' => '9.00',
-                'sgstInr' => '9.00',
-                'totalAmountInr' => '118.00',
-                'issuedAt' => date('Y-m-d H:i:s', strtotime('-2 days'))
-            ]
-        ]
+        'data' => $state['invoices']
     ]);
     exit();
 }
 
 if (strpos($path, 'wallet/recharge/order') === 0 && $method === 'POST') {
-    $amountInr = $body['amountInr'] ?? 500;
+    $userId = resolveUserId($body, $dataDir);
+    $users = loadJson($dataDir . '/users.json', []);
+    $u = $users[$userId] ?? [];
+
+    $amountInr = max(50, floatval($body['amountInr'] ?? 500));
+    $bonusInr = max(0, floatval($body['bonusInr'] ?? 0));
     $gstInr = round($amountInr * 0.18, 2);
-    $totalInr = $amountInr + $gstInr;
+    $totalInr = round($amountInr + $gstInr, 2);
+    $customerName = !empty($body['customerName']) ? $body['customerName'] : (!empty($u['fullName']) ? $u['fullName'] : 'Devotee Customer');
+    $customerEmail = !empty($u['email']) ? $u['email'] : 'customer@namhastro.com';
+    $customerPhone = !empty($u['phone']) ? $u['phone'] : (!empty($body['phone']) ? $body['phone'] : '+919988776655');
+    $customerGstin = !empty($body['customerGstin']) ? trim($body['customerGstin']) : null;
+
+    $gatewayOrderId = 'order_sim_' . time() . '_' . rand(100, 999);
+    $ordersFile = $dataDir . '/wallet_orders.json';
+    $walletOrders = loadJson($ordersFile, []);
+    $walletOrders[$gatewayOrderId] = [
+        'gatewayOrderId' => $gatewayOrderId,
+        'userId' => $userId,
+        'amountInr' => $amountInr,
+        'bonusInr' => $bonusInr,
+        'gstInr' => $gstInr,
+        'totalInr' => $totalInr,
+        'customerName' => $customerName,
+        'customerGstin' => $customerGstin,
+        'verified' => false,
+        'createdAt' => date('c')
+    ];
+    saveJson($ordersFile, $walletOrders);
+
     echo json_encode([
         'success' => true,
         'data' => [
-            'gatewayOrderId' => 'order_sim_' . time(),
+            'gatewayOrderId' => $gatewayOrderId,
             'razorpayKeyId' => 'rzp_test_5d06namhastro2026',
-            'amountPaise' => $totalInr * 100,
+            'amountPaise' => intval(round($totalInr * 100)),
             'walletCreditInr' => $amountInr,
+            'bonusInr' => $bonusInr,
             'gstInr' => $gstInr,
-            'customerName' => 'Devotee Customer',
-            'customerEmail' => 'customer@namhastro.com',
-            'customerPhone' => '+919988776655'
+            'customerName' => $customerName,
+            'customerEmail' => $customerEmail,
+            'customerPhone' => $customerPhone
         ]
     ]);
     exit();
 }
 
 if (strpos($path, 'wallet/recharge/verify') === 0 && $method === 'POST') {
+    $userId = resolveUserId($body, $dataDir);
+    $gatewayOrderId = $body['gatewayOrderId'] ?? ('order_sim_' . time());
+    $gatewayPaymentId = $body['gatewayPaymentId'] ?? ('pay_sim_' . time());
+
+    $ordersFile = $dataDir . '/wallet_orders.json';
+    $walletOrders = loadJson($ordersFile, []);
+    $order = $walletOrders[$gatewayOrderId] ?? null;
+
+    if ($order && !empty($order['verified'])) {
+        $state = loadUserWalletState($userId, $dataDir);
+        echo json_encode([
+            'success' => true,
+            'message' => 'Payment already verified.',
+            'data' => $state
+        ]);
+        exit();
+    }
+
+    $amountInr = $order ? floatval($order['amountInr']) : max(50, floatval($body['amountInr'] ?? 500));
+    $bonusInr = $order ? floatval($order['bonusInr']) : max(0, floatval($body['bonusInr'] ?? 0));
+    $gstInr = $order ? floatval($order['gstInr']) : round($amountInr * 0.18, 2);
+    $totalPaidInr = round($amountInr + $gstInr, 2);
+
+    $users = loadJson($dataDir . '/users.json', []);
+    $u = $users[$userId] ?? [];
+    $customerName = $order['customerName'] ?? (!empty($body['customerName']) ? $body['customerName'] : (!empty($u['fullName']) ? $u['fullName'] : 'Devotee Customer'));
+    $customerGstin = $order['customerGstin'] ?? (!empty($body['customerGstin']) ? trim($body['customerGstin']) : null);
+
+    $state = loadUserWalletState($userId, $dataDir);
+
+    $newPaidBalance = round(floatval($state['wallet']['paidBalanceInr']) + $amountInr, 2);
+    $newPromoBalance = round(floatval($state['wallet']['promoBalanceInr']) + $bonusInr, 2);
+    $newTotalBalance = round($newPaidBalance + $newPromoBalance, 2);
+
+    $state['wallet'] = [
+        'currency' => 'INR',
+        'paidBalanceInr' => $newPaidBalance,
+        'promoBalanceInr' => $newPromoBalance,
+        'totalBalanceInr' => $newTotalBalance,
+    ];
+
+    $nowStr = date('Y-m-d H:i:s');
+    $txPaid = [
+        'id' => 'tx_' . time() . '_' . rand(100, 999),
+        'idempotencyKey' => 'idemp_' . $gatewayOrderId,
+        'type' => 'CREDIT_PAID',
+        'amountInr' => number_format($amountInr, 2, '.', ''),
+        'balanceAfterInr' => number_format($newTotalBalance, 2, '.', ''),
+        'referenceType' => 'WALLET_RECHARGE',
+        'description' => "Wallet Recharge via Razorpay (Ref: {$gatewayPaymentId})",
+        'createdAt' => $nowStr
+    ];
+    array_unshift($state['transactions'], $txPaid);
+
+    if ($bonusInr > 0) {
+        $txBonus = [
+            'id' => 'tx_bonus_' . time() . '_' . rand(100, 999),
+            'idempotencyKey' => 'idemp_bonus_' . $gatewayOrderId,
+            'type' => 'CREDIT_PROMO',
+            'amountInr' => number_format($bonusInr, 2, '.', ''),
+            'balanceAfterInr' => number_format($newTotalBalance, 2, '.', ''),
+            'referenceType' => 'RECHARGE_BONUS',
+            'description' => "Pack Promotional Bonus Credit (+₹" . number_format($bonusInr, 0) . ")",
+            'createdAt' => $nowStr
+        ];
+        array_unshift($state['transactions'], $txBonus);
+    }
+
+    $invSeq = count($state['invoices']) + 1;
+    $cgst = round($gstInr / 2, 2);
+    $sgst = round($gstInr - $cgst, 2);
+    $newInvoice = [
+        'id' => 'inv_' . time() . '_' . rand(100, 999),
+        'invoiceNumber' => 'INV-NAMH-' . date('Y') . '-' . str_pad($invSeq, 3, '0', STR_PAD_LEFT),
+        'orderId' => $gatewayOrderId,
+        'customerName' => $customerName,
+        'customerGstin' => $customerGstin,
+        'sacCode' => '998399',
+        'taxableAmountInr' => number_format($amountInr, 2, '.', ''),
+        'cgstInr' => number_format($cgst, 2, '.', ''),
+        'sgstInr' => number_format($sgst, 2, '.', ''),
+        'totalAmountInr' => number_format($totalPaidInr, 2, '.', ''),
+        'issuedAt' => $nowStr
+    ];
+    array_unshift($state['invoices'], $newInvoice);
+
+    saveUserWalletState($userId, $state, $dataDir);
+
+    if ($order) {
+        $walletOrders[$gatewayOrderId]['verified'] = true;
+        saveJson($ordersFile, $walletOrders);
+    }
+
     echo json_encode([
         'success' => true,
-        'message' => 'Payment verified and wallet credited successfully.'
+        'message' => "Payment verified and ₹" . number_format($amountInr + $bonusInr, 2) . " credited to wallet.",
+        'data' => [
+            'wallet' => $state['wallet'],
+            'transactions' => $state['transactions'],
+            'invoices' => $state['invoices'],
+            'invoice' => $newInvoice
+        ]
     ]);
     exit();
 }
@@ -838,6 +1058,53 @@ if (strpos($path, 'store/orders') === 0) {
     $orders = loadJson($ordersFile, $defaultOrders);
 
     if ($method === 'POST') {
+        $productsFile = $dataDir . '/store_products.json';
+        $products = loadJson($productsFile, []);
+        $orderItems = is_array($body['items'] ?? null) ? $body['items'] : [];
+
+        // Validate stock availability before confirming order
+        foreach ($orderItems as $ordItem) {
+            $reqId = strval($ordItem['productId'] ?? ($ordItem['id'] ?? ''));
+            $reqQty = max(1, intval($ordItem['quantity'] ?? 1));
+            foreach ($products as $p) {
+                if (strval($p['id']) === $reqId) {
+                    $avail = intval($p['stockQuantity'] ?? 0);
+                    if ($avail <= 0) {
+                        http_response_code(400);
+                        echo json_encode([
+                            'success' => false,
+                            'message' => ($p['name'] ?? 'Product') . ' is currently out of stock!'
+                        ]);
+                        exit();
+                    }
+                    if ($avail < $reqQty) {
+                        http_response_code(400);
+                        echo json_encode([
+                            'success' => false,
+                            'message' => 'Only ' . $avail . ' unit(s) available for ' . ($p['name'] ?? 'product') . '.'
+                        ]);
+                        exit();
+                    }
+                }
+            }
+        }
+
+        // Deduct purchased quantities from inventory
+        if (!empty($products) && !empty($orderItems)) {
+            foreach ($orderItems as $ordItem) {
+                $reqId = strval($ordItem['productId'] ?? ($ordItem['id'] ?? ''));
+                $reqQty = max(1, intval($ordItem['quantity'] ?? 1));
+                foreach ($products as &$p) {
+                    if (strval($p['id']) === $reqId) {
+                        $p['stockQuantity'] = max(0, intval($p['stockQuantity'] ?? 0) - $reqQty);
+                        break;
+                    }
+                }
+                unset($p);
+            }
+            saveJson($productsFile, $products);
+        }
+
         $orderId = 'ord_' . bin2hex(random_bytes(4));
         $dateCode = date('Ymd');
         $randomNum = rand(1000, 9999);
@@ -860,7 +1127,7 @@ if (strpos($path, 'store/orders') === 0) {
                 'state' => 'Delhi',
                 'pincode' => '110001'
             ],
-            'items' => $body['items'] ?? [],
+            'items' => $orderItems,
             'paymentMethod' => $body['paymentMethod'] ?? 'WALLET',
             'awbNumber' => 'DLV' . rand(1000000000, 9999999999),
             'courier' => 'Delhivery Express',
@@ -877,8 +1144,9 @@ if (strpos($path, 'store/orders') === 0) {
 
         echo json_encode([
             'success' => true,
-            'message' => 'Store order confirmed! Email and SMS confirmation dispatched.',
-            'data' => $newOrder
+            'message' => 'Store order confirmed! Inventory updated & Email/SMS dispatched.',
+            'data' => $newOrder,
+            'updatedProducts' => $products
         ]);
         exit();
     }

@@ -221,7 +221,7 @@ export default function CartAndCheckoutPage() {
     try {
       // 1. Post to live backend API
       const token = typeof window !== "undefined" ? (localStorage.getItem("namh_access_token") || localStorage.getItem("namh_auth_token")) : null;
-      await fetch(`${API_BASE}/api/v1/store/orders`, {
+      const orderRes = await fetch(`${API_BASE}/api/v1/store/orders`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -229,6 +229,37 @@ export default function CartAndCheckoutPage() {
         },
         body: JSON.stringify(finalOrder)
       }).catch(() => null);
+
+      if (orderRes) {
+        const orderJson = await orderRes.json().catch(() => null);
+        if (orderJson && orderJson.success === false) {
+          alert(orderJson.message || "Some items in your cart are out of stock.");
+          setIsCheckingOut(false);
+          return;
+        }
+        if (orderJson?.updatedProducts && Array.isArray(orderJson.updatedProducts)) {
+          try {
+            localStorage.setItem("namh_store_products", JSON.stringify(orderJson.updatedProducts));
+            window.dispatchEvent(new Event("products-updated"));
+          } catch {}
+        }
+      } else {
+        // Offline / static fallback: deduct stock from localStorage products
+        try {
+          const localProds = JSON.parse(localStorage.getItem("namh_store_products") || "[]");
+          if (Array.isArray(localProds) && localProds.length > 0) {
+            const updated = localProds.map((p: any) => {
+              const ordered = cartItems.find((ci) => String(ci.productId) === String(p.id));
+              if (ordered) {
+                return { ...p, stockQuantity: Math.max(0, Number(p.stockQuantity || 0) - Number(ordered.quantity || 1)) };
+              }
+              return p;
+            });
+            localStorage.setItem("namh_store_products", JSON.stringify(updated));
+            window.dispatchEvent(new Event("products-updated"));
+          }
+        } catch {}
+      }
 
       // 2. Persist to customer's local order history
       try {

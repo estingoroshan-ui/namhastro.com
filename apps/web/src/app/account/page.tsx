@@ -82,6 +82,10 @@ export default function CustomerDashboardPage() {
   // Store orders state
   const [userOrders, setUserOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+
+  // Puja bookings state
+  const [pujaBookings, setPujaBookings] = useState<any[]>([]);
+  const [loadingPujas, setLoadingPujas] = useState(false);
   const [newTicket, setNewTicket] = useState({
     category: "CONSULTATION",
     subject: "",
@@ -177,6 +181,58 @@ export default function CustomerDashboardPage() {
       fetchTickets();
     }
   }, [user, token]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam && CUSTOMER_TABS.some((t) => t.id === tabParam)) {
+        setActiveTab(tabParam as (typeof CUSTOMER_TABS)[number]["id"]);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const loadPujaBookings = async () => {
+      try {
+        setLoadingPujas(true);
+        const stored = typeof window !== "undefined" ? localStorage.getItem("namh_puja_bookings") : null;
+        let localList = stored ? JSON.parse(stored) : [];
+        if (!Array.isArray(localList)) localList = [];
+
+        try {
+          const res = await fetch(`${API_BASE}/api/v1/puja/bookings`);
+          if (res.ok) {
+            const data = await res.json();
+            const serverPujas = Array.isArray(data.bookings)
+              ? data.bookings
+              : Array.isArray(data.data)
+                ? data.data
+                : [];
+            if (serverPujas.length > 0) {
+              const combined = [...localList];
+              serverPujas.forEach((item: any) => {
+                if (!combined.some((c: any) => c.bookingNumber === item.bookingNumber)) {
+                  combined.push(item);
+                }
+              });
+              setPujaBookings(combined);
+              localStorage.setItem("namh_puja_bookings", JSON.stringify(combined));
+              return;
+            }
+          }
+        } catch {}
+
+        setPujaBookings(localList);
+      } catch {
+        // Fallback
+      } finally {
+        setLoadingPujas(false);
+      }
+    };
+
+    loadPujaBookings();
+  }, [activeTab]);
 
   useEffect(() => {
     const loadOrders = async () => {
@@ -1821,19 +1877,83 @@ export default function CustomerDashboardPage() {
 
               {activeTab === "pujas" && (
                 <div className="surface-card" style={{ padding: "1.5rem" }}>
-                  <h2 className="serif-heading" style={{ fontSize: "1.3rem", color: "var(--royal-purple)", marginBottom: "0.5rem" }}>
-                    Online Puja &amp; Temple Bookings
-                  </h2>
-                  <p style={{ fontSize: "0.82rem", color: "var(--ink-muted)", marginBottom: "1rem" }}>
-                    Track your registered temple Sankalp, live Puja streaming, and Prasad dispatch.
-                  </p>
-                  <div style={{ border: "1px dashed var(--border)", padding: "2rem", borderRadius: "var(--radius-sm)", textAlign: "center" }}>
-                    <Flame size={32} color="#D4A84F" style={{ margin: "0 auto 0.5rem" }} />
-                    <p style={{ fontSize: "0.84rem", color: "var(--ink)" }}>No active temple Puja bookings.</p>
-                    <Link href="/#puja-booking" className="btn btn-gold btn-sm" style={{ marginTop: "0.75rem" }}>
-                      Explore Sacred Pujas
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <div>
+                      <h2 className="serif-heading" style={{ fontSize: "1.3rem", color: "var(--royal-purple)", margin: 0 }}>
+                        Online Puja &amp; Temple Bookings ({pujaBookings.length})
+                      </h2>
+                      <p style={{ fontSize: "0.82rem", color: "var(--ink-muted)", margin: "0.2rem 0 0" }}>
+                        Track your registered temple Sankalp, live Puja streaming, and Prasad dispatch.
+                      </p>
+                    </div>
+                    <Link href="/puja" className="btn btn-gold btn-sm" style={{ textDecoration: "none" }}>
+                      + Book New Puja
                     </Link>
                   </div>
+
+                  {loadingPujas ? (
+                    <p style={{ fontSize: "0.85rem", color: "var(--ink-muted)", padding: "1rem 0" }}>Loading your puja bookings...</p>
+                  ) : pujaBookings.length === 0 ? (
+                    <div style={{ border: "1px dashed var(--border)", padding: "2rem", borderRadius: "var(--radius-sm)", textAlign: "center" }}>
+                      <Flame size={32} color="#D4A84F" style={{ margin: "0 auto 0.5rem" }} />
+                      <p style={{ fontSize: "0.84rem", color: "var(--ink)" }}>No active temple Puja bookings.</p>
+                      <Link href="/puja" className="btn btn-gold btn-sm" style={{ marginTop: "0.75rem", textDecoration: "none" }}>
+                        Explore Sacred Pujas
+                      </Link>
+                    </div>
+                  ) : (
+                    <div style={{ display: "grid", gap: "0.9rem" }}>
+                      {pujaBookings.map((pb: any, idx: number) => (
+                        <div
+                          key={pb.bookingNumber || pb.id || idx}
+                          style={{
+                            border: "1px solid rgba(212, 168, 79, 0.35)",
+                            borderRadius: "var(--radius-md)",
+                            padding: "1rem",
+                            backgroundColor: "#FFFDF9",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                            <div>
+                              <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#9A6E1E", display: "block" }}>
+                                Booking Ref: {pb.bookingNumber}
+                              </span>
+                              <strong style={{ fontSize: "1rem", color: "var(--royal-purple)" }}>
+                                {pb.pujaServiceName || pb.serviceName || "Sacred Vedic Puja"}
+                              </strong>
+                            </div>
+                            <span
+                              className="status-pill"
+                              style={{
+                                backgroundColor: "#DCFCE7",
+                                color: "#166534",
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {pb.status || "CONFIRMED"}
+                            </span>
+                          </div>
+
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", fontSize: "0.8rem", color: "var(--ink-muted)", marginBottom: "0.5rem" }}>
+                            <span>📅 {pb.scheduledDate || "Upcoming"}</span>
+                            <span>🕒 {pb.timeSlot || "Morning Muhurat"}</span>
+                            <span>🙏 Devotee: {pb.devoteeName || pb.sankalpName || "Devotee"}</span>
+                            <span>✨ Mode: {pb.mode === "TEMPLE_VISIT" ? "Temple Visit" : "Live Online Stream"}</span>
+                          </div>
+
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", paddingTop: "0.5rem", borderTop: "1px solid var(--border)", fontSize: "0.82rem" }}>
+                            <span style={{ color: "var(--ink-muted)" }}>
+                              Pandit: <strong style={{ color: "var(--ink)" }}>{pb.panditAssigned || "Acharya Ramanand Shastri"}</strong>
+                            </span>
+                            <strong style={{ color: "var(--royal-purple)", fontSize: "0.95rem" }}>
+                              Paid: ₹{pb.amountInr || pb.totalInr || "3,100.00"}
+                            </strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

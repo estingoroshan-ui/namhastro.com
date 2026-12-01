@@ -68,7 +68,7 @@ interface InvoiceItem {
 }
 
 export default function CustomerWalletPage() {
-  const { user, token, openLoginModal } = useAuth();
+  const { user, token, openLoginModal, updateWalletBalance } = useAuth();
   const [packages, setPackages] = useState<RechargePackageItem[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("");
   const [amount, setAmount] = useState<number>(500);
@@ -139,21 +139,28 @@ export default function CustomerWalletPage() {
     try {
       setLoading(true);
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const qs = user?.id ? `?userId=${encodeURIComponent(user.id)}` : "";
 
       const [balRes, txRes, invRes] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/wallet/balance`, { headers }).catch(() => null),
-        fetch(`${API_BASE}/api/v1/wallet/transactions`, { headers }).catch(() => null),
-        fetch(`${API_BASE}/api/v1/wallet/invoices`, { headers }).catch(() => null),
+        fetch(`${API_BASE}/api/v1/wallet/balance${qs}`, { headers }).catch(() => null),
+        fetch(`${API_BASE}/api/v1/wallet/transactions${qs}`, { headers }).catch(() => null),
+        fetch(`${API_BASE}/api/v1/wallet/invoices${qs}`, { headers }).catch(() => null),
       ]);
 
       if (balRes && balRes.ok) {
         const balJson = await balRes.json();
         if (balJson.success && balJson.data) {
-          setWalletBalance({
+          const nextBal = {
             currency: balJson.data.currency || "INR",
             paidBalanceInr: Number(balJson.data.paidBalanceInr ?? 100),
             promoBalanceInr: Number(balJson.data.promoBalanceInr ?? 50),
             totalBalanceInr: Number(balJson.data.totalBalanceInr ?? 150),
+          };
+          setWalletBalance(nextBal);
+          updateWalletBalance({
+            paidBalanceInr: nextBal.paidBalanceInr,
+            promoBalanceInr: nextBal.promoBalanceInr,
+            totalBalanceInr: nextBal.totalBalanceInr,
           });
         }
       } else if (user?.wallet) {
@@ -243,7 +250,11 @@ export default function CustomerWalletPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          userId: user?.id,
+          phone: user?.phone,
+          customerName: user?.fullName || "Devotee Customer",
           amountInr: effectiveAmount,
+          bonusInr: bonusCredit,
           rechargePackageId: selectedPackage?.id,
           customerGstin: customerGstin || undefined,
         }),
@@ -314,6 +325,12 @@ export default function CustomerWalletPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          userId: user?.id,
+          phone: user?.phone,
+          customerName: user?.fullName || "Devotee Customer",
+          customerGstin: customerGstin || undefined,
+          amountInr: effectiveAmount,
+          bonusInr: bonusCredit,
           gatewayOrderId,
           gatewayPaymentId,
           gatewaySignature,
@@ -322,7 +339,27 @@ export default function CustomerWalletPage() {
 
       const verifyJson = await verifyRes.json();
       if (verifyJson.success) {
-        setSuccessMsg(`Wallet successfully recharged! ₹${effectiveAmount} credited. Invoice generated.`);
+        if (verifyJson.data?.wallet) {
+          const w = {
+            currency: verifyJson.data.wallet.currency || "INR",
+            paidBalanceInr: Number(verifyJson.data.wallet.paidBalanceInr),
+            promoBalanceInr: Number(verifyJson.data.wallet.promoBalanceInr),
+            totalBalanceInr: Number(verifyJson.data.wallet.totalBalanceInr),
+          };
+          setWalletBalance(w);
+          updateWalletBalance({
+            paidBalanceInr: w.paidBalanceInr,
+            promoBalanceInr: w.promoBalanceInr,
+            totalBalanceInr: w.totalBalanceInr,
+          });
+        }
+        if (Array.isArray(verifyJson.data?.transactions)) {
+          setTransactions(verifyJson.data.transactions);
+        }
+        if (Array.isArray(verifyJson.data?.invoices)) {
+          setInvoices(verifyJson.data.invoices);
+        }
+        setSuccessMsg(`Wallet successfully recharged! ₹${effectiveAmount}${bonusCredit > 0 ? ` + ₹${bonusCredit} bonus` : ""} credited. GST Invoice generated.`);
         await fetchWalletData();
       } else {
         setErrorMsg(verifyJson.message || "Payment verification failed.");
@@ -811,8 +848,11 @@ export default function CustomerWalletPage() {
               style={{
                 inlineSize: "100%",
                 maxInlineSize: "32rem",
+                maxHeight: "90vh",
+                overflowY: "auto",
                 backgroundColor: "#FFFFFF",
                 borderColor: "var(--champagne-gold)",
+                padding: "1.25rem",
               }}
             >
               <div
@@ -820,52 +860,53 @@ export default function CustomerWalletPage() {
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
+                  gap: "0.5rem",
                   marginBlockEnd: "1rem",
                   borderBlockEnd: "1px solid var(--border)",
-                  paddingBlockEnd: "0.5rem",
+                  paddingBlockEnd: "0.6rem",
                 }}
               >
-                <h3 className="serif-heading" style={{ fontSize: "1.2rem", color: "var(--royal-purple)" }}>
+                <h3 className="serif-heading" style={{ fontSize: "1.15rem", color: "var(--royal-purple)", margin: 0, wordBreak: "break-word" }}>
                   Tax Invoice: {viewInvoice.invoiceNumber}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setViewInvoice(null)}
                   className="btn btn-outline btn-sm"
-                  style={{ padding: "0.15rem 0.4rem" }}
+                  style={{ padding: "0.2rem 0.55rem", flexShrink: 0 }}
                 >
                   ✕
                 </button>
               </div>
 
-              <div style={{ fontSize: "0.85rem", display: "grid", gap: "0.5rem", marginBlockEnd: "1.2rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <div style={{ fontSize: "0.85rem", display: "grid", gap: "0.55rem", marginBlockEnd: "1.2rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>Service Provider:</span>
                   <span style={{ fontWeight: 600 }}>NAMH ASTRO Private Limited</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>Customer Name:</span>
                   <span style={{ fontWeight: 600 }}>{viewInvoice.customerName}</span>
                 </div>
                 {viewInvoice.customerGstin ? (
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                     <span style={{ color: "var(--ink-subtle)" }}>Customer GSTIN:</span>
                     <span style={{ fontWeight: 600 }}>{viewInvoice.customerGstin}</span>
                   </div>
                 ) : null}
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>SAC Code:</span>
                   <span style={{ fontWeight: 600 }}>{viewInvoice.sacCode} (Consulting Services)</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>Taxable Value:</span>
                   <span style={{ fontWeight: 600 }}>₹{viewInvoice.taxableAmountInr}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>Central GST (CGST 9%):</span>
                   <span style={{ fontWeight: 600 }}>₹{viewInvoice.cgstInr}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.25rem" }}>
                   <span style={{ color: "var(--ink-subtle)" }}>State GST (SGST 9%):</span>
                   <span style={{ fontWeight: 600 }}>₹{viewInvoice.sgstInr}</span>
                 </div>

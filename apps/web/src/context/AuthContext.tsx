@@ -48,6 +48,7 @@ interface AuthContextType {
   logout: () => void;
   refreshUser: () => Promise<void>;
   updateProfile: (data: any) => Promise<{ success: boolean; error?: string }>;
+  updateWalletBalance: (wallet: { paidBalanceInr: number; promoBalanceInr: number; totalBalanceInr: number }) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -401,6 +402,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: true };
   };
 
+  const updateWalletBalance = (wallet: { paidBalanceInr: number; promoBalanceInr: number; totalBalanceInr: number }) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next: CustomerUser = { ...prev, wallet };
+      try {
+        localStorage.setItem("namh_user", JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -417,6 +431,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshUser,
         updateProfile,
+        updateWalletBalance,
       }}
     >
       {children}

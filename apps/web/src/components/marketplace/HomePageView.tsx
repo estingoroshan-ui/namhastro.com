@@ -1056,7 +1056,7 @@ export function HomePageView() {
                 <span className="section-eyebrow">Temple &amp; Online Rituals</span>
                 <h2 className="section-title">Online Puja &amp; Sankalp Booking</h2>
               </div>
-              <Link href="/account" className="btn btn-outline btn-sm">
+              <Link href="/account?tab=pujas" className="btn btn-outline btn-sm">
                 My Puja Bookings <ArrowRight size={14} />
               </Link>
             </div>
@@ -1075,7 +1075,7 @@ export function HomePageView() {
                   <p style={{ fontSize: "0.76rem" }}>{puja.temple} · {puja.duration}</p>
                   <div style={{ marginBlockStart: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", paddingBlockStart: "0.5rem", borderBlockStart: "1px solid var(--border)" }}>
                     <strong style={{ color: "var(--royal-purple)" }}>₹{puja.priceInr.toLocaleString("en-IN")}</strong>
-                    <Link href="/account/wallet" className="btn btn-purple btn-sm">Book Puja</Link>
+                    <Link href="/puja" className="btn btn-purple btn-sm">Book Puja</Link>
                   </div>
                 </article>
               ))}

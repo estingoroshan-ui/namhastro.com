@@ -332,7 +332,12 @@ export default function PujaMarketplacePage() {
       }).catch(() => null);
       if (res && res.ok) {
         const bData = await res.json();
-        setBookingConfirmed(bData.data || newBookingObj);
+        const confirmed = bData.data || newBookingObj;
+        setBookingConfirmed({
+          ...confirmed,
+          sankalpName: confirmed.sankalpName || confirmed.devoteeName || devoteeName,
+          serviceName: confirmed.serviceName || confirmed.pujaServiceName || selectedService?.name,
+        });
         setIsSubmitting(false);
         return;
       }
@@ -451,7 +456,8 @@ return (
             maxWidth: "700px",
             margin: "0 auto",
             display: "flex",
-            gap: "0.75rem",
+            flexWrap: "wrap",
+            gap: "0.65rem",
             background: "rgba(255, 255, 255, 0.05)",
             border: "1px solid rgba(212, 168, 79, 0.3)",
             borderRadius: "14px",
@@ -459,7 +465,7 @@ return (
             backdropFilter: "blur(12px)"
           }}
         >
-          <div style={{ position: "relative", flex: 1, display: "flex", alignItems: "center" }}>
+          <div style={{ position: "relative", flex: "1 1 220px", display: "flex", alignItems: "center" }}>
             <Search size={18} color="#D4A84F" style={{ position: "absolute", left: "0.85rem" }} />
             <input
               type="text"
@@ -477,7 +483,7 @@ return (
               }}
             />
           </div>
-          <div style={{ display: "flex", gap: "0.35rem" }}>
+          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", flex: "1 1 auto", justifyContent: "center" }}>
             {(["ALL", "ONLINE", "TEMPLE"] as const).map((m) => (
               <button
                 key={m}
@@ -836,7 +842,7 @@ return (
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "center", gap: "1rem" }}>
+              <div style={{ display: "flex", justifyContent: "center", gap: "0.85rem", flexWrap: "wrap" }}>
                 <button
                   onClick={() => setSelectedService(null)}
                   style={{
@@ -852,7 +858,7 @@ return (
                   Close Window
                 </button>
                 <Link
-                  href="/account"
+                  href="/account?tab=pujas"
                   style={{
                     background: "linear-gradient(135deg, #D4A84F 0%, #B8860B 100%)",
                     borderRadius: "8px",
@@ -863,7 +869,7 @@ return (
                     fontSize: "0.9rem"
                   }}
                 >
-                  View in Devotee Dashboard
+                  View My Puja Bookings
                 </Link>
               </div>
             </div>
@@ -949,7 +955,7 @@ return (
                 <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#F2C96B", marginBottom: "0.5rem" }}>
                   3. Devotee &amp; Sankalp Details
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))", gap: "0.75rem" }}>
                   <div>
                     <span style={{ fontSize: "0.75rem", color: "rgba(255, 249, 240, 0.7)" }}>Devotee Full Name *</span>
                     <input
@@ -991,7 +997,7 @@ return (
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginTop: "0.6rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))", gap: "0.75rem", marginTop: "0.6rem" }}>
                   <div>
                     <span style={{ fontSize: "0.75rem", color: "rgba(255, 249, 240, 0.7)" }}>Janma Nakshatra</span>
                     <input
@@ -1058,7 +1064,7 @@ return (
                 <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#F2C96B", marginBottom: "0.5rem" }}>
                   4. Doorstep Prasad Shipping Address
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "0.75rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 12rem), 1fr))", gap: "0.75rem" }}>
                   <input
                     type="text"
                     placeholder="Street Address, Flat / House No."

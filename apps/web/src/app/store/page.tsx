@@ -272,7 +272,10 @@ export default function AstroStorePage() {
   }, []);
 
   const handleAddToCart = async (product: Product) => {
-    setAddedProductId(product.id);
+    if (product.stockQuantity <= 0) {
+      alert(`"${product.name}" is currently Out of Stock.`);
+      return;
+    }
 
     // Save item to localStorage cart for persistent cart robustness
     try {
@@ -280,6 +283,10 @@ export default function AstroStorePage() {
       const list = stored ? JSON.parse(stored) : [];
       const existing = list.find((it: any) => String(it.productId) === String(product.id));
       if (existing) {
+        if (existing.quantity >= product.stockQuantity) {
+          alert(`Only ${product.stockQuantity} unit(s) of "${product.name}" are available in stock.`);
+          return;
+        }
         existing.quantity += 1;
       } else {
         list.push({
@@ -291,6 +298,7 @@ export default function AstroStorePage() {
           coverImageUrl: product.coverImageUrl
         });
       }
+      setAddedProductId(product.id);
       localStorage.setItem("namh_local_cart", JSON.stringify(list));
       window.dispatchEvent(new Event("cart-updated"));
       syncCart();
@@ -420,8 +428,9 @@ export default function AstroStorePage() {
               maxWidth: "800px",
               margin: "0 auto",
               display: "flex",
+              flexWrap: "wrap",
               alignItems: "center",
-              gap: "0.85rem",
+              gap: "0.65rem",
               background: "rgba(255, 255, 255, 0.05)",
               border: "1px solid rgba(212, 168, 79, 0.3)",
               borderRadius: "14px",
@@ -429,7 +438,7 @@ export default function AstroStorePage() {
               backdropFilter: "blur(12px)"
             }}
           >
-            <div style={{ position: "relative", flex: 1, display: "flex", alignItems: "center" }}>
+            <div style={{ position: "relative", flex: "1 1 220px", display: "flex", alignItems: "center" }}>
               <Search size={18} color="#D4A84F" style={{ position: "absolute", left: "0.85rem" }} />
               <input
                 type="text"
@@ -613,7 +622,24 @@ export default function AstroStorePage() {
                     )}
                   </div>
 
-                  {product.stockQuantity <= 5 && (
+                  {product.stockQuantity <= 0 ? (
+                    <div
+                      style={{
+                        position: "absolute",
+                        bottom: "0.75rem",
+                        right: "0.75rem",
+                        background: "#DC2626",
+                        color: "#FFFFFF",
+                        padding: "0.25rem 0.65rem",
+                        borderRadius: "4px",
+                        fontSize: "0.72rem",
+                        fontWeight: 800,
+                        letterSpacing: "0.04em"
+                      }}
+                    >
+                      OUT OF STOCK
+                    </div>
+                  ) : product.stockQuantity <= 5 ? (
                     <div
                       style={{
                         position: "absolute",
@@ -629,7 +655,7 @@ export default function AstroStorePage() {
                     >
                       Only {product.stockQuantity} Left!
                     </div>
-                  )}
+                  ) : null}
                 </div>
 
                 {/* Details Section */}
@@ -697,7 +723,24 @@ export default function AstroStorePage() {
                       )}
                     </div>
 
-                    {cartProductIds.has(String(product.id)) ? (
+                    {product.stockQuantity <= 0 ? (
+                      <button
+                        type="button"
+                        disabled
+                        style={{
+                          background: "rgba(255, 255, 255, 0.1)",
+                          border: "1px solid rgba(255, 255, 255, 0.2)",
+                          borderRadius: "8px",
+                          padding: "0.6rem 0.95rem",
+                          color: "rgba(255, 249, 240, 0.5)",
+                          fontWeight: 700,
+                          fontSize: "0.82rem",
+                          cursor: "not-allowed"
+                        }}
+                      >
+                        Out of Stock
+                      </button>
+                    ) : cartProductIds.has(String(product.id)) ? (
                       <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
                         <Link
                           href="/cart"
