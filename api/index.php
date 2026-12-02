@@ -342,6 +342,10 @@ if ($path === 'partner/apply' && $method === 'POST') {
 // 5. Vendor / Partner Dashboard (partner/dashboard)
 // -------------------------------------------------------------
 if ($path === 'partner/dashboard' && $method === 'GET') {
+    $userId = resolveUserId($body, $dataDir);
+    $bankAccounts = loadJson($dataDir . '/partner_bank_accounts.json', []);
+    $savedBank = $bankAccounts[$userId] ?? null;
+
     echo json_encode([
         'success' => true,
         'data' => [
@@ -380,8 +384,8 @@ if ($path === 'partner/dashboard' && $method === 'GET') {
             'pendingRequests' => [],
             'waitingQueueCount' => 0,
             'waitingQueue' => [],
-            'bankAccountConfigured' => true,
-            'bankAccountVerified' => true
+            'bankAccountConfigured' => !empty($savedBank),
+            'bankAccountVerified' => !empty($savedBank['isVerified'])
         ]
     ]);
     exit();
@@ -391,6 +395,10 @@ if ($path === 'partner/dashboard' && $method === 'GET') {
 // 5b. Vendor / Partner Earnings & Ledger (partner/earnings)
 // -------------------------------------------------------------
 if ($path === 'partner/earnings' && $method === 'GET') {
+    $userId = resolveUserId($body, $dataDir);
+    $bankAccounts = loadJson($dataDir . '/partner_bank_accounts.json', []);
+    $savedBank = $bankAccounts[$userId] ?? null;
+
     echo json_encode([
         'success' => true,
         'data' => [
@@ -406,16 +414,7 @@ if ($path === 'partner/earnings' && $method === 'GET') {
                 'tdsDeductedInr' => 684.0,
                 'grossEarningsInr' => 85500.0
             ],
-            'bankAccount' => [
-                'id' => 'bank_partner_01',
-                'accountHolderName' => 'Acharya Someshwar Shastri',
-                'bankName' => 'HDFC Bank Ltd',
-                'accountNumberMasked' => '•••• •••• 7890',
-                'ifscCode' => 'HDFC0001234',
-                'accountType' => 'SAVINGS',
-                'panNumber' => 'ABCDE1234F',
-                'isVerified' => true
-            ],
+            'bankAccount' => $savedBank,
             'ledgerEntries' => [
                 [
                     'id' => 'le_01',
@@ -488,9 +487,49 @@ if ($path === 'partner/availability' && in_array($method, ['POST', 'PATCH'])) {
 // 5e. Vendor Partner Bank Account (partner/bank-account)
 // -------------------------------------------------------------
 if ($path === 'partner/bank-account' && $method === 'POST') {
+    $userId = resolveUserId($body, $dataDir);
+    $holder = trim($body['accountHolderName'] ?? '');
+    $bankName = trim($body['bankName'] ?? '');
+    $accNum = preg_replace('/\s+/', '', $body['accountNumber'] ?? '');
+    $ifsc = strtoupper(trim($body['ifscCode'] ?? ''));
+    $accType = strtoupper(trim($body['accountType'] ?? 'SAVINGS'));
+    $pan = strtoupper(trim($body['panNumber'] ?? ''));
+
+    if (empty($holder) || empty($bankName) || empty($accNum) || empty($ifsc)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Account holder name, bank name, account number, and IFSC code are required.'
+        ]);
+        exit();
+    }
+
+    $last4 = strlen($accNum) >= 4 ? substr($accNum, -4) : $accNum;
+    $masked = '•••• •••• ' . $last4;
+
+    $bankFile = $dataDir . '/partner_bank_accounts.json';
+    $bankAccounts = loadJson($bankFile, []);
+    $isUpdate = !empty($bankAccounts[$userId]);
+
+    $savedBank = [
+        'id' => $bankAccounts[$userId]['id'] ?? ('bank_' . time()),
+        'accountHolderName' => $holder,
+        'bankName' => $bankName,
+        'accountNumberMasked' => $masked,
+        'ifscCode' => $ifsc,
+        'accountType' => $accType ?: 'SAVINGS',
+        'panNumber' => $pan,
+        'isVerified' => true,
+        'updatedAt' => date('c')
+    ];
+
+    $bankAccounts[$userId] = $savedBank;
+    saveJson($bankFile, $bankAccounts);
+
     echo json_encode([
         'success' => true,
-        'message' => 'Bank account updated and verified for settlements.'
+        'message' => $isUpdate ? 'Bank account updated and verified for settlements.' : 'Bank account added and verified for settlements.',
+        'data' => $savedBank
     ]);
     exit();
 }
@@ -503,6 +542,189 @@ if ($path === 'partner/withdraw' && $method === 'POST') {
         'success' => true,
         'message' => 'Withdrawal request created successfully.'
     ]);
+    exit();
+}
+
+// -------------------------------------------------------------
+// 5g. Partner Register & Public Astrologers Directory
+// -------------------------------------------------------------
+if ($path === 'partner/register' && $method === 'POST') {
+    $astFile = $dataDir . '/astrologers.json';
+    $astrologers = loadJson($astFile, []);
+
+    $name = trim($body['displayName'] ?? ($body['fullName'] ?? 'Verified Acharya'));
+    $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name), '-'));
+    if (empty($slug)) $slug = 'acharya-' . time();
+
+    $newAst = [
+        'id' => 'ast_' . substr(md5($slug . time()), 0, 8),
+        'slug' => $slug,
+        'name' => $name,
+        'photo' => '/images/astro-1.jpg',
+        'experienceYears' => intval($body['experienceYears'] ?? 5),
+        'languages' => !empty($body['languages']) && is_array($body['languages']) ? $body['languages'] : ['Hindi', 'English'],
+        'specialisations' => !empty($body['specialisations']) && is_array($body['specialisations']) ? $body['specialisations'] : ['Vedic Astrology', 'Kundli Matching'],
+        'chatRateInr' => max(10, intval(($body['proposedChatRatePaise'] ?? 3000) / 100)),
+        'audioRateInr' => max(10, intval(($body['proposedAudioRatePaise'] ?? 3500) / 100)),
+        'videoRateInr' => max(10, intval(($body['proposedVideoRatePaise'] ?? 5000) / 100)),
+        'rating' => 5.0,
+        'reviewsCount' => 1,
+        'ordersCount' => 0,
+        'status' => 'ONLINE',
+        'verified' => true,
+        'bio' => $body['bio'] ?? 'KYC Verified Vedic Astrologer on NAMH ASTRO.',
+        'isRegisteredPartner' => true,
+        'createdAt' => date('c')
+    ];
+
+    // Replace if same slug exists, else prepend
+    $astrologers = array_values(array_filter($astrologers, function($a) use ($slug) {
+        return ($a['slug'] ?? '') !== $slug;
+    }));
+    array_unshift($astrologers, $newAst);
+    saveJson($astFile, $astrologers);
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'Astrologer registered and listed in directory!',
+        'data' => $newAst
+    ]);
+    exit();
+}
+
+if (strpos($path, 'astrologers') === 0 && $method === 'GET') {
+    $astFile = $dataDir . '/astrologers.json';
+    $astrologers = loadJson($astFile, []);
+    echo json_encode([
+        'success' => true,
+        'data' => $astrologers
+    ]);
+    exit();
+}
+
+// -------------------------------------------------------------
+// 5h. Admin Coupons & Referral Engine (admin/coupons)
+// -------------------------------------------------------------
+if (strpos($path, 'admin/coupons') === 0) {
+    $couponsFile = $dataDir . '/coupons.json';
+    $defaultCoupons = [
+        [
+            'id' => 'cpn_1',
+            'code' => 'DIWALI15',
+            'name' => 'Diwali Special 15% Off',
+            'discountType' => 'PERCENTAGE',
+            'discountValue' => 15,
+            'maxDiscount' => 500,
+            'minOrderInr' => 1000,
+            'isEnabled' => true,
+            'usedCount' => 12,
+            'createdAt' => '2026-10-15T10:00:00Z'
+        ],
+        [
+            'id' => 'cpn_2',
+            'code' => 'NAMH100',
+            'name' => 'Welcome ₹100 Flat Voucher',
+            'discountType' => 'FIXED',
+            'discountValue' => 100,
+            'maxDiscount' => 100,
+            'minOrderInr' => 0,
+            'isEnabled' => true,
+            'usedCount' => 5,
+            'createdAt' => '2026-11-01T10:00:00Z'
+        ]
+    ];
+    $coupons = loadJson($couponsFile, $defaultCoupons);
+
+    if ($method === 'POST') {
+        $code = strtoupper(trim($body['code'] ?? ''));
+        if (empty($code)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Coupon code is required.']);
+            exit();
+        }
+        $newCoupon = [
+            'id' => 'cpn_' . time(),
+            'code' => $code,
+            'name' => trim($body['name'] ?? $code . ' Offer'),
+            'discountType' => ($body['discountType'] ?? 'PERCENTAGE') === 'FIXED' ? 'FIXED' : 'PERCENTAGE',
+            'discountValue' => max(1, floatval($body['discountValue'] ?? 10)),
+            'maxDiscount' => floatval($body['maxDiscount'] ?? 500),
+            'minOrderInr' => max(0, floatval($body['minOrderInr'] ?? 0)),
+            'isEnabled' => isset($body['isEnabled']) ? (bool)$body['isEnabled'] : true,
+            'usedCount' => 0,
+            'createdAt' => date('c')
+        ];
+        array_unshift($coupons, $newCoupon);
+        saveJson($couponsFile, $coupons);
+        echo json_encode(['success' => true, 'data' => $coupons]);
+        exit();
+    }
+
+    if ($method === 'PUT' || $method === 'PATCH') {
+        $cId = $body['id'] ?? '';
+        foreach ($coupons as &$c) {
+            if ($c['id'] === $cId || strtoupper($c['code']) === strtoupper($body['code'] ?? '')) {
+                if (isset($body['toggleEnabled'])) {
+                    $c['isEnabled'] = !$c['isEnabled'];
+                } elseif (isset($body['incrementUse'])) {
+                    $c['usedCount'] = intval($c['usedCount'] ?? 0) + 1;
+                } elseif (intval($c['usedCount'] ?? 0) === 0) {
+                    $c = array_merge($c, $body);
+                } else {
+                    if (isset($body['isEnabled'])) $c['isEnabled'] = (bool)$body['isEnabled'];
+                }
+                break;
+            }
+        }
+        unset($c);
+        saveJson($couponsFile, $coupons);
+        echo json_encode(['success' => true, 'data' => $coupons]);
+        exit();
+    }
+
+    if ($method === 'DELETE') {
+        $delId = $body['id'] ?? ($_GET['id'] ?? '');
+        foreach ($coupons as $c) {
+            if ($c['id'] === $delId && intval($c['usedCount'] ?? 0) > 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Used coupons cannot be deleted. You can only disable it.']);
+                exit();
+            }
+        }
+        $coupons = array_values(array_filter($coupons, function($c) use ($delId) {
+            return $c['id'] !== $delId;
+        }));
+        saveJson($couponsFile, $coupons);
+        echo json_encode(['success' => true, 'data' => $coupons]);
+        exit();
+    }
+
+    echo json_encode(['success' => true, 'data' => $coupons]);
+    exit();
+}
+
+// -------------------------------------------------------------
+// 5i. Admin Notifications (admin/notifications)
+// -------------------------------------------------------------
+if (strpos($path, 'admin/notifications') === 0) {
+    $notifFile = $dataDir . '/notifications.json';
+    $notifs = loadJson($notifFile, []);
+    if ($method === 'POST') {
+        $newNotif = [
+            'id' => 'ntf_' . time(),
+            'targetRole' => $body['targetRole'] ?? 'ALL',
+            'channel' => $body['channel'] ?? 'PUSH',
+            'title' => trim($body['title'] ?? 'NAMH ASTRO Update'),
+            'message' => trim($body['message'] ?? ''),
+            'sentAt' => date('c'),
+            'status' => 'SENT'
+        ];
+        array_unshift($notifs, $newNotif);
+        saveJson($notifFile, $notifs);
+        echo json_encode(['success' => true, 'data' => $notifs]);
+        exit();
+    }
+    echo json_encode(['success' => true, 'data' => $notifs]);
     exit();
 }
 

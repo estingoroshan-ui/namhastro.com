@@ -155,32 +155,48 @@ export default function CartAndCheckoutPage() {
     const code = couponCode.trim().toUpperCase();
     if (!code) return;
 
-    if (code === "DIWALI15") {
-      if (subtotalInr < 1000) {
-        setCouponError("DIWALI15 requires a minimum order value of ₹1,000.");
-        return;
+    let availableCoupons: any[] = [
+      { id: "cpn_1", code: "DIWALI15", name: "Diwali Special 15% Off", discountType: "PERCENTAGE", discountValue: 15, maxDiscount: 500, minOrderInr: 1000, isEnabled: true },
+      { id: "cpn_2", code: "NAMH100", name: "Welcome ₹100 Flat Voucher", discountType: "FIXED", discountValue: 100, maxDiscount: 100, minOrderInr: 0, isEnabled: true },
+    ];
+    try {
+      const localCpn = localStorage.getItem("namh_admin_coupons");
+      if (localCpn) {
+        const parsed = JSON.parse(localCpn);
+        if (Array.isArray(parsed) && parsed.length > 0) availableCoupons = parsed;
       }
-      setAppliedCoupon({
-        code: "DIWALI15",
-        discountType: "PERCENTAGE",
-        discountValue: 15,
-        maxDiscount: 500,
-        name: "Diwali Special 15% Off"
-      });
+      const res = await fetch(`${API_BASE}/api/v1/admin/coupons`).catch(() => null);
+      if (res && res.ok) {
+        const j = await res.json();
+        if (j?.success && Array.isArray(j.data) && j.data.length > 0) {
+          availableCoupons = j.data;
+          localStorage.setItem("namh_admin_coupons", JSON.stringify(j.data));
+        }
+      }
+    } catch {}
+
+    const matched = availableCoupons.find((c: any) => String(c.code || "").toUpperCase() === code);
+    if (!matched) {
+      setCouponError("Invalid coupon code. Please check available promo codes.");
+      return;
+    }
+    if (!matched.isEnabled) {
+      setCouponError(`Coupon ${code} is currently disabled by Admin.`);
+      return;
+    }
+    if (matched.minOrderInr && subtotalInr < Number(matched.minOrderInr)) {
+      setCouponError(`${code} requires a minimum order value of ₹${Number(matched.minOrderInr).toLocaleString("en-IN")}.`);
       return;
     }
 
-    if (code === "NAMH100") {
-      setAppliedCoupon({
-        code: "NAMH100",
-        discountType: "FIXED",
-        discountValue: 100,
-        name: "Welcome ₹100 Flat Voucher"
-      });
-      return;
-    }
-
-    setCouponError("Invalid or expired coupon code. Try DIWALI15 or NAMH100.");
+    setAppliedCoupon({
+      id: matched.id,
+      code: matched.code,
+      discountType: matched.discountType || "PERCENTAGE",
+      discountValue: Number(matched.discountValue || 10),
+      maxDiscount: Number(matched.maxDiscount || 500),
+      name: matched.name || `${matched.code} Promo`,
+    });
   };
 
   const handleCheckout = async () => {
@@ -268,7 +284,38 @@ export default function CartAndCheckoutPage() {
         localStorage.setItem("namh_user_orders", JSON.stringify(updatedOrders));
       } catch {}
 
-      // 3. Clear cart and broadcast
+      // 2b. Increment coupon usage if applied
+      if (appliedCoupon?.code) {
+        try {
+          fetch(`${API_BASE}/api/v1/admin/coupons`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: appliedCoupon.code, incrementUse: true }),
+          }).catch(() => {});
+          const localCpns = JSON.parse(localStorage.getItem("namh_admin_coupons") || "[]");
+          if (Array.isArray(localCpns)) {
+            const nextCpns = localCpns.map((c: any) =>
+              String(c.code || "").toUpperCase() === String(appliedCoupon.code).toUpperCase()
+                ? { ...c, usedCount: Number(c.usedCount || 0) + 1 }
+                : c
+            );
+            localStorage.setItem("namh_admin_coupons", JSON.stringify(nextCpns));
+          }
+        } catch {}
+      }
+
+      // 3. Increment coupon usage if applied
+      if (appliedCoupon?.code) {
+        try {
+          fetch(`${API_BASE}/api/v1/admin/coupons`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: appliedCoupon.id, code: appliedCoupon.code, incrementUse: true }),
+          }).catch(() => {});
+        } catch {}
+      }
+
+      // 4. Clear cart and broadcast
       localStorage.removeItem("namh_local_cart");
       window.dispatchEvent(new Event("cart-updated"));
       setConfirmedOrder(finalOrder);

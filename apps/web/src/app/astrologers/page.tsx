@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Filter, MessageCircle, PhoneCall, Search, SlidersHorizontal, Video } from "lucide-react";
 import { ASTROLOGY_SPECIALISATIONS } from "@namhastro/shared";
@@ -8,7 +8,8 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { AstrologerCard } from "@/components/marketplace/AstrologerCard";
-import { ASTROLOGER_SHOWCASE } from "@/data/marketplace";
+import { ASTROLOGER_SHOWCASE, type AstrologerCardData } from "@/data/marketplace";
+import { getApiBase } from "@/lib/apiConfig";
 
 function AstrologerDirectoryContent() {
   const params = useSearchParams();
@@ -22,9 +23,76 @@ function AstrologerDirectoryContent() {
   const [sortBy, setSortBy] = useState<"rating" | "price-asc" | "price-desc" | "exp">(
     (params.get("sort") as "rating") || "rating"
   );
+  const [astrologersList, setAstrologersList] = useState<AstrologerCardData[]>(ASTROLOGER_SHOWCASE);
+
+  useEffect(() => {
+    const mergeAstrologers = (extra: any[]) => {
+      const merged: AstrologerCardData[] = [];
+      const seen = new Set<string>();
+      for (const item of [...extra, ...ASTROLOGER_SHOWCASE]) {
+        const key = String(item.slug || item.id);
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push({
+            id: item.id || key,
+            slug: item.slug || key,
+            name: item.name || item.displayName || "Vedic Astrologer",
+            photo: item.photo || "/images/astro-1.svg",
+            experienceYears: Number(item.experienceYears || 5),
+            languages: Array.isArray(item.languages) && item.languages.length > 0 ? item.languages : ["Hindi", "English"],
+            specialisations: Array.isArray(item.specialisations) && item.specialisations.length > 0 ? item.specialisations : ["Vedic Astrology"],
+            chatRateInr: Number(item.chatRateInr || Math.round((item.chatRatePaise || 3000) / 100)),
+            audioRateInr: Number(item.audioRateInr || Math.round((item.audioRatePaise || 3500) / 100)),
+            videoRateInr: Number(item.videoRateInr || Math.round((item.videoRatePaise || 5000) / 100)),
+            rating: item.rating !== undefined ? item.rating : Number(item.averageRating || 5.0),
+            reviewCount: Number(item.reviewCount ?? item.reviewsCount ?? item.totalReviews ?? 1),
+            completedConsultations: Number(item.completedConsultations ?? item.ordersCount ?? item.totalConsultations ?? 0),
+            waitMinutes: item.waitMinutes !== undefined ? item.waitMinutes : 0,
+            status: item.status === "BUSY" || item.status === "OFFLINE" ? item.status : "ONLINE",
+            verified: item.verified !== false,
+            bio: item.bio || "KYC Verified Vedic Astrologer on NAMH ASTRO.",
+            qualifications: Array.isArray(item.qualifications) && item.qualifications.length > 0 ? item.qualifications : ["Jyotish Acharya"],
+            categoryTags: Array.isArray(item.categoryTags) ? item.categoryTags : ["Vedic"],
+          });
+        }
+      }
+      setAstrologersList(merged);
+    };
+
+    let localExtras: any[] = [];
+    try {
+      const regRaw = localStorage.getItem("namh_registered_astrologers");
+      if (regRaw) {
+        const parsed = JSON.parse(regRaw);
+        if (Array.isArray(parsed)) localExtras = [...localExtras, ...parsed];
+      }
+      const partnerRaw = localStorage.getItem("namh_partner_profile");
+      if (partnerRaw) {
+        const p = JSON.parse(partnerRaw);
+        if (p && (p.displayName || p.name)) {
+          localExtras.push({
+            ...p,
+            name: p.displayName || p.name,
+            status: p.availabilityStatus || "ONLINE",
+          });
+        }
+      }
+    } catch {}
+
+    if (localExtras.length > 0) mergeAstrologers(localExtras);
+
+    fetch(`${getApiBase()}/api/v1/astrologers`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          mergeAstrologers([...json.data, ...localExtras]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const filtered = useMemo(() => {
-    const list = ASTROLOGER_SHOWCASE.filter((a) => {
+    const list = astrologersList.filter((a) => {
       if (onlineOnly && a.status !== "ONLINE") return false;
       if (speciality !== "All" && !a.specialisations.includes(speciality)) return false;
       if (language !== "All" && !a.languages.includes(language)) return false;
@@ -42,7 +110,7 @@ function AstrologerDirectoryContent() {
       if (sortBy === "exp") return b.experienceYears - a.experienceYears;
       return (b.rating ?? 0) - (a.rating ?? 0);
     });
-  }, [query, speciality, language, onlineOnly, sortBy]);
+  }, [astrologersList, query, speciality, language, onlineOnly, sortBy]);
 
   return (
     <main className="mp-section">

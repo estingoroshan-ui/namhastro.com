@@ -65,10 +65,19 @@ export function AstrologerCard({ astrologer }: { astrologer: AstrologerCardData 
 
   const proceedToConsultation = () => {
     if (!confirmModal) return;
+    const rate = getRate();
+    const walletBal = user?.wallet ? Number(user.wallet.totalBalanceInr) : 0;
+    if (walletBal < rate) {
+      alert(`Insufficient wallet balance (₹${walletBal.toFixed(2)}). Minimum ₹${rate} required for 1 minute. Please recharge your wallet.`);
+      setConfirmModal(null);
+      router.push("/account/wallet");
+      return;
+    }
+    const queryStr = `astrologer=${encodeURIComponent(astrologer.slug)}&name=${encodeURIComponent(astrologer.name)}&rate=${rate}&photo=${encodeURIComponent(astrologer.photo)}`;
     const dest =
       confirmModal === "chat"
-        ? `/consultation/chat?astrologer=${astrologer.slug}`
-        : `/consultation/call?mode=${confirmModal === "call" ? "audio" : "video"}&astrologer=${astrologer.slug}`;
+        ? `/consultation/chat?${queryStr}`
+        : `/consultation/call?mode=${confirmModal === "call" ? "audio" : "video"}&${queryStr}`;
     setConfirmModal(null);
     router.push(dest);
   };
@@ -369,8 +378,16 @@ export function AstrologerCard({ astrologer }: { astrologer: AstrologerCardData 
 
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", marginBottom: "0.35rem" }}>
                   <span style={{ color: "var(--ink-muted)" }}>Your Wallet Balance</span>
-                  <strong style={{ color: "var(--ink)" }}>₹{user?.wallet ? user.wallet.totalBalanceInr.toFixed(2) : "1.00"}</strong>
+                  <strong style={{ color: (user?.wallet?.totalBalanceInr ?? 0) < getRate() ? "#DC2626" : "var(--ink)" }}>
+                    ₹{user?.wallet ? user.wallet.totalBalanceInr.toFixed(2) : "0.00"}
+                  </strong>
                 </div>
+
+                {(user?.wallet?.totalBalanceInr ?? 0) < getRate() && (
+                  <div style={{ fontSize: "0.75rem", color: "#DC2626", fontWeight: 600, marginBottom: "0.35rem" }}>
+                    Low balance for ₹{getRate()}/min rate. Please recharge wallet.
+                  </div>
+                )}
 
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", paddingTop: "0.35rem", borderTop: "1px dashed var(--border)" }}>
                   <span style={{ color: "var(--ink-muted)" }}>Welcome Promotional Credit</span>

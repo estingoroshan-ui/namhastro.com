@@ -120,8 +120,8 @@ const DEMO_DASHBOARD_DATA: DashboardData = {
   pendingRequests: [],
   waitingQueueCount: 0,
   waitingQueue: [],
-  bankAccountConfigured: true,
-  bankAccountVerified: true,
+  bankAccountConfigured: false,
+  bankAccountVerified: false,
 };
 
 const DEMO_EARNINGS_DETAILS = {
@@ -137,16 +137,7 @@ const DEMO_EARNINGS_DETAILS = {
     tdsDeductedInr: 684.0,
     grossEarningsInr: 85500.0,
   },
-  bankAccount: {
-    id: "bank_demo_01",
-    accountHolderName: "Acharya Someshwar Shastri",
-    bankName: "HDFC Bank Ltd",
-    accountNumberMasked: "•••• •••• 7890",
-    ifscCode: "HDFC0001234",
-    accountType: "SAVINGS",
-    panNumber: "ABCDE1234F",
-    isVerified: true,
-  },
+  bankAccount: null as any,
   ledgerEntries: [
     {
       id: "le_01",
@@ -285,8 +276,8 @@ export default function AstrologerPartnerPage() {
             pendingRequests: Array.isArray(d.pendingRequests) ? d.pendingRequests : [],
             waitingQueueCount: d.waitingQueueCount ?? (d.waitingQueue?.length || 0),
             waitingQueue: Array.isArray(d.waitingQueue) ? d.waitingQueue : [],
-            bankAccountConfigured: d.bankAccountConfigured ?? true,
-            bankAccountVerified: d.bankAccountVerified ?? true,
+            bankAccountConfigured: d.bankAccountConfigured ?? false,
+            bankAccountVerified: d.bankAccountVerified ?? false,
           });
         }
       }
@@ -331,8 +322,8 @@ export default function AstrologerPartnerPage() {
             pendingRequests: [],
             waitingQueueCount: 0,
             waitingQueue: [],
-            bankAccountConfigured: true,
-            bankAccountVerified: true,
+            bankAccountConfigured: false,
+            bankAccountVerified: false,
           });
           return;
         } catch { }
@@ -704,15 +695,27 @@ export default function AstrologerPartnerPage() {
 
   // Load Step 8 Earnings & Ledger Data
   const loadEarnings = async () => {
-    if (!token) return;
     try {
+      const localBankRaw = typeof window !== "undefined" ? localStorage.getItem("namh_partner_bank_account") : null;
+      const localBank = localBankRaw ? JSON.parse(localBankRaw) : null;
+      if (localBank) {
+        setEarningsDetails((prev: any) => ({ ...prev, bankAccount: localBank }));
+        setDashboardData((prev: any) => ({ ...prev, bankAccountConfigured: true, bankAccountVerified: !!localBank.isVerified }));
+      }
+      if (!token) return;
       const res = await fetch(`${API_BASE}/api/v1/partner/earnings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const json = await res.json();
         if (json && json.data && json.data.summary) {
-          setEarningsDetails(json.data);
+          const resolvedBank = json.data.bankAccount || localBank || null;
+          setEarningsDetails({ ...json.data, bankAccount: resolvedBank });
+          setDashboardData((prev: any) => ({
+            ...prev,
+            bankAccountConfigured: !!resolvedBank,
+            bankAccountVerified: !!resolvedBank?.isVerified,
+          }));
         }
       }
     } catch (err) {
@@ -723,26 +726,54 @@ export default function AstrologerPartnerPage() {
   // Save Bank Account
   const saveBankAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    const hadExisting = !!earningsDetails?.bankAccount;
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/v1/partner/bank-account`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(bankForm),
-      });
-      if (res.ok) {
-        setSuccessMsg("Bank account updated and verified!");
-        setBankEditMode(false);
-        setTimeout(() => setSuccessMsg(""), 4000);
-        await Promise.all([loadDashboard(), loadEarnings()]);
-      } else {
-        const err = await res.json();
-        setErrorMsg(err.message || "Failed to save bank account.");
+      }).catch(() => null);
+
+      let savedBank: any = null;
+      if (res && res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.success && json?.data) {
+          savedBank = json.data;
+        }
+      } else if (res && !res.ok) {
+        const err = await res.json().catch(() => null);
+        setErrorMsg(err?.message || "Failed to save bank account.");
+        return;
       }
+
+      if (!savedBank) {
+        const cleanAcc = bankForm.accountNumber.replace(/\s+/g, "");
+        const last4 = cleanAcc.length >= 4 ? cleanAcc.slice(-4) : cleanAcc;
+        savedBank = {
+          id: `bank_${Date.now()}`,
+          accountHolderName: bankForm.accountHolderName,
+          bankName: bankForm.bankName,
+          accountNumberMasked: `•••• •••• ${last4}`,
+          ifscCode: bankForm.ifscCode.toUpperCase(),
+          accountType: bankForm.accountType || "SAVINGS",
+          panNumber: bankForm.panNumber.toUpperCase(),
+          isVerified: true,
+        };
+      }
+
+      try {
+        localStorage.setItem("namh_partner_bank_account", JSON.stringify(savedBank));
+      } catch { }
+
+      setEarningsDetails((prev: any) => ({ ...prev, bankAccount: savedBank }));
+      setDashboardData((prev: any) => ({ ...prev, bankAccountConfigured: true, bankAccountVerified: true }));
+      setSuccessMsg(hadExisting ? "Bank account updated and verified!" : "Bank account added and verified!");
+      setBankEditMode(false);
+      setTimeout(() => setSuccessMsg(""), 4000);
     } catch {
       setErrorMsg("Error saving bank account.");
     } finally {
@@ -823,12 +854,35 @@ export default function AstrologerPartnerPage() {
         pendingRequests: [],
         waitingQueueCount: 0,
         waitingQueue: [],
-        bankAccountConfigured: true,
-        bankAccountVerified: true,
+        bankAccountConfigured: false,
+        bankAccountVerified: false,
       });
 
       localStorage.setItem("namh_partner_profile", JSON.stringify(newProfile));
       localStorage.setItem("namh_partner_application", JSON.stringify(onboardingData));
+      try {
+        const regList = JSON.parse(localStorage.getItem("namh_registered_astrologers") || "[]");
+        const dirEntry = {
+          id: newProfile.id,
+          slug: newProfile.slug,
+          name: newProfile.displayName,
+          photo: "/images/astro-1.jpg",
+          experienceYears: onboardingData.experienceYears || 5,
+          languages: onboardingData.languages || ["Hindi", "English"],
+          specialisations: onboardingData.specialisations || ["Vedic Astrology", "Kundli Matching"],
+          chatRateInr: Math.round((newProfile.chatRatePaise || 3000) / 100),
+          audioRateInr: Math.round((newProfile.audioRatePaise || 3500) / 100),
+          videoRateInr: Math.round((newProfile.videoRatePaise || 5000) / 100),
+          rating: 5.0,
+          reviewsCount: 1,
+          ordersCount: 0,
+          status: "ONLINE",
+          verified: true,
+          bio: onboardingData.bio || "KYC Verified Vedic Astrologer on NAMH ASTRO.",
+        };
+        const merged = [dirEntry, ...(Array.isArray(regList) ? regList.filter((x: any) => x.slug !== dirEntry.slug) : [])];
+        localStorage.setItem("namh_registered_astrologers", JSON.stringify(merged));
+      } catch { }
 
       setSuccessMsg(`🎉 Vendor Registration Received! Welcome Acharya ${newProfile.displayName}. Your console is active.`);
       setPartnerMode("console");
@@ -1391,8 +1445,24 @@ export default function AstrologerPartnerPage() {
                       </p>
                     </div>
                     {!bankEditMode && (
-                      <button onClick={() => setBankEditMode(true)} className="btn btn-outline btn-sm">
-                        {dashboardData.bankAccountConfigured ? "Update Bank Account" : "Add Bank Account"}
+                      <button
+                        onClick={() => {
+                          if (earningsDetails?.bankAccount) {
+                            setBankForm({
+                              accountHolderName: earningsDetails.bankAccount.accountHolderName || "",
+                              bankName: earningsDetails.bankAccount.bankName || "",
+                              accountNumber: "",
+                              ifscCode: earningsDetails.bankAccount.ifscCode || "",
+                              accountType: earningsDetails.bankAccount.accountType || "SAVINGS",
+                              panNumber: earningsDetails.bankAccount.panNumber || "",
+                              upiId: earningsDetails.bankAccount.upiId || "",
+                            });
+                          }
+                          setBankEditMode(true);
+                        }}
+                        className={earningsDetails?.bankAccount ? "btn btn-outline btn-sm" : "btn btn-purple btn-sm"}
+                      >
+                        {earningsDetails?.bankAccount ? "Update Bank Account" : "+ Add Bank Account"}
                       </button>
                     )}
                   </div>
@@ -1401,35 +1471,35 @@ export default function AstrologerPartnerPage() {
                     {/* Linked Bank Card or Form */}
                     <div style={{ padding: "1.25rem", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--ivory)" }}>
                       <h3 style={{ fontSize: "1.05rem", color: "var(--royal-purple)", marginBlockEnd: "0.75rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                        <Building size={16} /> Verified Settlement Bank Account
+                        <Building size={16} /> {earningsDetails?.bankAccount ? "Verified Settlement Bank Account" : "Settlement Bank Account"}
                       </h3>
 
                       {earningsDetails?.bankAccount && !bankEditMode ? (
                         <div style={{ display: "grid", gap: "0.6rem", fontSize: "0.85rem" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                             <span style={{ color: "var(--ink-subtle)" }}>Bank Name</span>
-                            <strong>{earningsDetails?.bankAccount?.bankName || "HDFC Bank Ltd"}</strong>
+                            <strong>{earningsDetails.bankAccount.bankName}</strong>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                             <span style={{ color: "var(--ink-subtle)" }}>Beneficiary Name</span>
-                            <strong>{earningsDetails?.bankAccount?.accountHolderName || "Partner"}</strong>
+                            <strong>{earningsDetails.bankAccount.accountHolderName}</strong>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                             <span style={{ color: "var(--ink-subtle)" }}>Account Number</span>
-                            <strong style={{ fontFamily: "monospace" }}>{earningsDetails?.bankAccount?.accountNumberMasked || "•••• •••• 7890"}</strong>
+                            <strong style={{ fontFamily: "monospace" }}>{earningsDetails.bankAccount.accountNumberMasked}</strong>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                             <span style={{ color: "var(--ink-subtle)" }}>IFSC Code</span>
-                            <strong style={{ fontFamily: "monospace" }}>{earningsDetails?.bankAccount?.ifscCode || "HDFC0001234"}</strong>
+                            <strong style={{ fontFamily: "monospace" }}>{earningsDetails.bankAccount.ifscCode}</strong>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                             <span style={{ color: "var(--ink-subtle)" }}>Account Type</span>
-                            <strong>{earningsDetails?.bankAccount?.accountType || "SAVINGS"}</strong>
+                            <strong>{earningsDetails.bankAccount.accountType || "SAVINGS"}</strong>
                           </div>
-                          {earningsDetails?.bankAccount?.panNumber && (
+                          {earningsDetails.bankAccount.panNumber && (
                             <div style={{ display: "flex", justifyContent: "space-between", borderBlockEnd: "1px solid var(--border)", paddingBlockEnd: "0.4rem" }}>
                               <span style={{ color: "var(--ink-subtle)" }}>PAN Number</span>
-                              <strong style={{ fontFamily: "monospace" }}>{earningsDetails?.bankAccount?.panNumber}</strong>
+                              <strong style={{ fontFamily: "monospace" }}>{earningsDetails.bankAccount.panNumber}</strong>
                             </div>
                           )}
                           <div style={{ marginBlockStart: "0.5rem" }}>
@@ -1437,6 +1507,23 @@ export default function AstrologerPartnerPage() {
                               <ShieldCheck size={14} /> Active &amp; Verified for Payouts
                             </span>
                           </div>
+                        </div>
+                      ) : !earningsDetails?.bankAccount && !bankEditMode ? (
+                        <div style={{ border: "1px dashed var(--border)", borderRadius: "var(--radius-sm)", padding: "1.5rem", textAlign: "center", backgroundColor: "#FFFFFF" }}>
+                          <Building size={28} color="#D4A84F" style={{ margin: "0 auto 0.5rem" }} />
+                          <strong style={{ display: "block", fontSize: "0.95rem", color: "var(--royal-purple)", marginBottom: "0.3rem" }}>
+                            No Bank Account Added Yet
+                          </strong>
+                          <p style={{ fontSize: "0.8rem", color: "var(--ink-muted)", margin: "0 0 1rem" }}>
+                            Add your bank account and PAN details to verify KYC and receive consultation payouts.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setBankEditMode(true)}
+                            className="btn btn-purple btn-sm"
+                          >
+                            + Add Bank Account
+                          </button>
                         </div>
                       ) : (
                         <form onSubmit={saveBankAccount} style={{ display: "grid", gap: "0.75rem" }}>

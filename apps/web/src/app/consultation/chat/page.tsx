@@ -27,8 +27,11 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { useAuth } from "@/context/AuthContext";
+import { ASTROLOGER_SHOWCASE } from "@/data/marketplace";
+import { getApiBase } from "@/lib/apiConfig";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
+const API_BASE = getApiBase();
 
 interface MessageItem {
   id: string;
@@ -52,6 +55,7 @@ interface SettlementData {
 }
 
 export default function RealTimeChatPage() {
+  const { user, updateWalletBalance } = useAuth();
   const [consultationId, setConsultationId] = useState<string>("");
   const [userRole, setUserRole] = useState<"CUSTOMER" | "ASTROLOGER">("CUSTOMER");
   const [partnerName, setPartnerName] = useState<string>("Vedic Astrologer");
@@ -99,18 +103,73 @@ export default function RealTimeChatPage() {
     "What specific dates or timeline are you targeting for this decision?",
   ];
 
-  // 1. Initialize Consultation ID from URL
+  // 1. Initialize Consultation ID, Astrologer & Wallet from URL
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const id = params.get("id") || "demo-consultation-step6";
+      const id = params.get("id") || `chat_${Date.now()}`;
       const roleParam = params.get("role")?.toUpperCase();
+      const astSlug = params.get("astrologer") || "";
+      const nameParam = params.get("name");
+      const rateParam = Number(params.get("rate") || 0);
+      const photoParam = params.get("photo");
+
       setConsultationId(id);
       if (roleParam === "ASTROLOGER") {
         setUserRole("ASTROLOGER");
       }
+
+      let resolvedRate = rateParam > 0 ? rateParam : 30;
+      if (astSlug) {
+        const found = ASTROLOGER_SHOWCASE.find((a) => a.slug === astSlug || a.id === astSlug);
+        if (found) {
+          setPartnerName(found.name);
+          setPartnerPhoto(found.photo);
+          resolvedRate = found.chatRateInr;
+        }
+      }
+      if (nameParam) setPartnerName(nameParam);
+      if (photoParam) setPartnerPhoto(photoParam);
+      if (rateParam > 0) resolvedRate = rateParam;
+      setConsultationRateInr(resolvedRate);
+
+      let bal = user?.wallet?.totalBalanceInr ?? 150;
+      try {
+        const savedUser = localStorage.getItem("namh_user");
+        if (savedUser) {
+          const parsed = JSON.parse(savedUser);
+          if (parsed?.wallet?.totalBalanceInr !== undefined) {
+            bal = Number(parsed.wallet.totalBalanceInr);
+          }
+        }
+      } catch {}
+      setWalletBalanceInr(bal);
+      const maxSec = resolvedRate > 0 ? Math.max(0, Math.floor((bal / resolvedRate) * 60)) : 600;
+      setRemainingSeconds(maxSec);
     }
-  }, []);
+  }, [user]);
+
+  // 1b. Client-Side Authoritative Timer & Wallet Cap
+  const elapsedRef = useRef<number>(0);
+  useEffect(() => {
+    elapsedRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
+  useEffect(() => {
+    if (status === "COMPLETED" || completedModalOpen) return;
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+      setRemainingSeconds((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next <= 60 && next > 0) setLowBalanceAlert(true);
+        if (next === 0 && userRole === "CUSTOMER") {
+          setTimeout(() => handleEndConsultation(), 50);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [status, completedModalOpen, userRole, consultationRateInr, walletBalanceInr]);
 
   // 2. Fetch Initial Consultation & Message History
   useEffect(() => {
@@ -392,6 +451,11 @@ export default function RealTimeChatPage() {
   // End Consultation
   const handleEndConsultation = async () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("namhastro_token") : null;
+    const finalSec = elapsedRef.current || elapsedSeconds;
+    const billableMins = finalSec <= 0 ? 0 : Math.ceil(finalSec / 60);
+    const totalCharge = billableMins === 0 ? 0 : Math.min(walletBalanceInr, billableMins * consultationRateInr);
+    const newRemainingBal = Math.max(0, Number((walletBalanceInr - totalCharge).toFixed(2)));
+
     try {
       const res = await fetch(`${API_BASE}/api/v1/consultations/${consultationId}/end`, {
         method: "POST",
@@ -399,21 +463,46 @@ export default function RealTimeChatPage() {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ durationSeconds: elapsedSeconds }),
+        body: JSON.stringify({ durationSeconds: finalSec }),
       });
       const data = await res.json();
       setEndModalOpen(false);
       if (data.success && data.data) {
         setSettlementData(data.data);
+      } else {
+        setSettlementData({
+          consultationId,
+          durationSeconds: finalSec,
+          billableMinutes: billableMins,
+          totalChargeInr: totalCharge,
+          customerRemainingBalanceInr: newRemainingBal,
+          astrologerEarningInr: totalCharge * 0.8,
+        });
       }
-      setStatus("COMPLETED");
-      setCompletedModalOpen(true);
-    } catch (err) {
-      console.error("Failed to end consultation:", err);
+    } catch {
       setEndModalOpen(false);
-      setStatus("COMPLETED");
-      setCompletedModalOpen(true);
+      setSettlementData({
+        consultationId,
+        durationSeconds: finalSec,
+        billableMinutes: billableMins,
+        totalChargeInr: totalCharge,
+        customerRemainingBalanceInr: newRemainingBal,
+        astrologerEarningInr: totalCharge * 0.8,
+      });
     }
+
+    if (totalCharge > 0 && user?.wallet) {
+      const paidDeduction = Math.min(user.wallet.paidBalanceInr, totalCharge);
+      const promoDeduction = Math.max(0, totalCharge - paidDeduction);
+      updateWalletBalance({
+        paidBalanceInr: Math.max(0, Number((user.wallet.paidBalanceInr - paidDeduction).toFixed(2))),
+        promoBalanceInr: Math.max(0, Number((user.wallet.promoBalanceInr - promoDeduction).toFixed(2))),
+        totalBalanceInr: newRemainingBal,
+      });
+    }
+
+    setStatus("COMPLETED");
+    setCompletedModalOpen(true);
   };
 
   // Submit Review
@@ -545,7 +634,7 @@ export default function RealTimeChatPage() {
                 Locked Rate: <strong>₹{consultationRateInr}/min</strong>
               </div>
               <div style={{ fontSize: "0.82rem", color: "var(--ink-subtle)" }}>
-                Approx Spent: <strong>₹{(Math.max(1, Math.ceil(elapsedSeconds / 60)) * consultationRateInr).toFixed(2)}</strong>
+                Approx Spent: <strong>₹{((elapsedSeconds <= 0 ? 0 : Math.ceil(elapsedSeconds / 60)) * consultationRateInr).toFixed(2)}</strong>
               </div>
             </div>
 

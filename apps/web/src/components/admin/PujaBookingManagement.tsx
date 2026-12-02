@@ -795,7 +795,31 @@ export function PujaBookingManagement() {
                         </td>
 
                         <td style={{ padding: "0.75rem 1rem", fontSize: "0.82rem" }}>
-                          {b.panditAssigned || "Acharya Ramanand"}
+                          <select
+                            className="form-select"
+                            style={{ fontSize: "0.75rem", padding: "0.2rem 0.4rem", minWidth: "155px" }}
+                            value={b.panditAssigned || "Acharya Ramanand Shastri"}
+                            onChange={async (e) => {
+                              const panditName = e.target.value;
+                              const nextList = bookings.map((item) =>
+                                item.id === b.id
+                                  ? { ...item, panditAssigned: panditName, status: "PANDIT_ASSIGNED" as const }
+                                  : item
+                              );
+                              setBookings(nextList);
+                              try { localStorage.setItem("namh_puja_bookings", JSON.stringify(nextList)); } catch {}
+                              fetch(`${API_BASE}/api/v1/puja/bookings`, {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ id: b.id, panditAssigned: panditName, status: "PANDIT_ASSIGNED" }),
+                              }).catch(() => {});
+                            }}
+                          >
+                            <option value="Acharya Ramanand Shastri">Acharya Ramanand Shastri</option>
+                            <option value="Pandit Devendra Joshi">Pandit Devendra Joshi</option>
+                            <option value="Acharya Raghavendra Sharma">Acharya Raghavendra Sharma</option>
+                            <option value="Shastri Vishwanath Dubey">Shastri Vishwanath Dubey</option>
+                          </select>
                         </td>
 
                         <td style={{ padding: "0.75rem 1rem" }}>

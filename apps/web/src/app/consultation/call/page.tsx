@@ -31,8 +31,11 @@ import {
   FileText,
 } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { useAuth } from "@/context/AuthContext";
+import { ASTROLOGER_SHOWCASE } from "@/data/marketplace";
+import { getApiBase } from "@/lib/apiConfig";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
+const API_BASE = getApiBase();
 
 interface SettlementData {
   consultationId: string;
@@ -51,6 +54,7 @@ interface ChatMessage {
 }
 
 export default function AudioVideoConsultationPage() {
+  const { user, updateWalletBalance } = useAuth();
   const [consultationId, setConsultationId] = useState<string>("");
   const [userRole, setUserRole] = useState<"CUSTOMER" | "ASTROLOGER">("CUSTOMER");
   const [callType, setCallType] = useState<"AUDIO" | "VIDEO">("AUDIO");
@@ -71,8 +75,8 @@ export default function AudioVideoConsultationPage() {
 
   // Real-time Timer & Authoritative Billing
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(900); // 15 mins default
-  const [walletBalanceInr, setWalletBalanceInr] = useState<number>(450);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(900); // Computed from wallet / rate
+  const [walletBalanceInr, setWalletBalanceInr] = useState<number>(user?.wallet?.totalBalanceInr ?? 150);
   const [lowBalanceAlert, setLowBalanceAlert] = useState<boolean>(false);
   const [rechargeSuccessMsg, setRechargeSuccessMsg] = useState<string>("");
 
@@ -103,19 +107,118 @@ export default function AudioVideoConsultationPage() {
   const remoteVideoContainerRef = useRef<HTMLDivElement | null>(null);
   const waveformAnimRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 1. Parse URL Query Parameters
+  // 1. Parse URL Query Parameters & Sync Wallet / Astrologer Rate
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const id = params.get("id") || "consult_demo_step7";
+      const id = params.get("id") || `consult_${Date.now()}`;
       const roleParam = params.get("role")?.toUpperCase();
-      const typeParam = params.get("type")?.toUpperCase();
+      const modeParam = (params.get("mode") || params.get("type") || "").toUpperCase();
+      const astSlug = params.get("astrologer") || "";
+      const nameParam = params.get("name");
+      const rateParam = Number(params.get("rate") || 0);
+      const photoParam = params.get("photo");
 
       setConsultationId(id);
       if (roleParam === "ASTROLOGER") setUserRole("ASTROLOGER");
-      if (typeParam === "VIDEO") setCallType("VIDEO");
+      const isVideo = modeParam === "VIDEO";
+      if (isVideo) setCallType("VIDEO");
+
+      let resolvedRate = rateParam > 0 ? rateParam : 35;
+      if (astSlug) {
+        const found = ASTROLOGER_SHOWCASE.find((a) => a.slug === astSlug || a.id === astSlug);
+        if (found) {
+          setPartnerName(found.name);
+          setPartnerPhoto(found.photo);
+          resolvedRate = isVideo ? found.videoRateInr : found.audioRateInr;
+        }
+      }
+      if (nameParam) setPartnerName(nameParam);
+      if (photoParam) setPartnerPhoto(photoParam);
+      if (rateParam > 0) resolvedRate = rateParam;
+      setRatePerMinuteInr(resolvedRate);
+
+      let bal = user?.wallet?.totalBalanceInr ?? 150;
+      try {
+        const savedUser = localStorage.getItem("namh_user");
+        if (savedUser) {
+          const parsed = JSON.parse(savedUser);
+          if (parsed?.wallet?.totalBalanceInr !== undefined) {
+            bal = Number(parsed.wallet.totalBalanceInr);
+          }
+        }
+      } catch {}
+      setWalletBalanceInr(bal);
+      const maxSec = resolvedRate > 0 ? Math.max(0, Math.floor((bal / resolvedRate) * 60)) : 900;
+      setRemainingSeconds(maxSec);
     }
-  }, []);
+  }, [user]);
+
+  // 1b. Client-Side Authoritative Live Timer & Wallet Cap
+  const elapsedRef = useRef<number>(0);
+  useEffect(() => {
+    elapsedRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
+  useEffect(() => {
+    if (completedModalOpen) return;
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+      setRemainingSeconds((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next <= 60 && next > 0) setLowBalanceAlert(true);
+        if (next === 0 && userRole === "CUSTOMER") {
+          setTimeout(() => endConsultation(), 50);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [completedModalOpen, userRole, ratePerMinuteInr, walletBalanceInr]);
+
+  // 1c. Local Camera Preview Fallback when in VIDEO mode
+  const localStreamRef = useRef<MediaStream | null>(null);
+  useEffect(() => {
+    if (callType !== "VIDEO" || !isVideoEnabled || completedModalOpen) {
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+      return;
+    }
+    let cancelled = false;
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ video: true, audio: false })
+        .then((stream) => {
+          if (cancelled) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          localStreamRef.current = stream;
+          if (localVideoContainerRef.current && !localVideoTrackRef.current) {
+            localVideoContainerRef.current.innerHTML = "";
+            const vid = document.createElement("video");
+            vid.srcObject = stream;
+            vid.autoplay = true;
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.style.width = "100%";
+            vid.style.height = "100%";
+            vid.style.objectFit = "cover";
+            localVideoContainerRef.current.appendChild(vid);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+    };
+  }, [callType, isVideoEnabled, completedModalOpen]);
 
   // 2. Waveform Activity Simulator for Luxury Visualizer
   useEffect(() => {
@@ -428,13 +531,36 @@ export default function AudioVideoConsultationPage() {
 
   // 6. In-Call Chat Action
   const sendChatMessage = () => {
-    if (!chatInput.trim() || !socketRef.current) return;
-    socketRef.current.emit("message:send", {
+    const text = chatInput.trim();
+    if (!text) return;
+    const myMsg: ChatMessage = {
+      id: `msg_${Date.now()}`,
+      senderRole: userRole,
+      content: text,
+      createdAt: new Date().toISOString(),
+    };
+    setChatMessages((prev) => [...prev, myMsg]);
+    socketRef.current?.emit("message:send", {
       consultationId,
-      content: chatInput.trim(),
+      content: text,
       type: "TEXT",
     });
     setChatInput("");
+
+    // Provide instant response in standalone/demo mode if socket isn't connected
+    if (!socketRef.current?.connected && userRole === "CUSTOMER") {
+      setTimeout(() => {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `reply_${Date.now()}`,
+            senderRole: "ASTROLOGER",
+            content: `Thank you for sharing. Looking into "${text.slice(0, 40)}" in your chart right now.`,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+      }, 900);
+    }
   };
 
   // 7. Audio to Video Upgrade Request
@@ -480,16 +606,33 @@ export default function AudioVideoConsultationPage() {
 
   const handleCallTermination = (settlement: any) => {
     cleanupAgora();
-    const billableMins = settlement?.billableMinutes || Math.max(1, Math.ceil(elapsedSeconds / 60));
-    const totalCharge = settlement ? Number(settlement.totalCostPaise) / 100 : billableMins * ratePerMinuteInr;
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    const finalSeconds = elapsedRef.current || elapsedSeconds;
+    const billableMins = finalSeconds <= 0 ? 0 : (settlement?.billableMinutes || Math.ceil(finalSeconds / 60));
+    const rawCharge = billableMins * ratePerMinuteInr;
+    const totalCharge = billableMins === 0 ? 0 : Math.min(walletBalanceInr, settlement ? Number(settlement.totalCostPaise) / 100 : rawCharge);
+    const newRemainingBal = Math.max(0, Number((walletBalanceInr - totalCharge).toFixed(2)));
+
+    if (totalCharge > 0 && user?.wallet) {
+      const paidDeduction = Math.min(user.wallet.paidBalanceInr, totalCharge);
+      const promoDeduction = Math.max(0, totalCharge - paidDeduction);
+      updateWalletBalance({
+        paidBalanceInr: Math.max(0, Number((user.wallet.paidBalanceInr - paidDeduction).toFixed(2))),
+        promoBalanceInr: Math.max(0, Number((user.wallet.promoBalanceInr - promoDeduction).toFixed(2))),
+        totalBalanceInr: newRemainingBal,
+      });
+    }
 
     setSettlementData({
       consultationId,
-      durationSeconds: elapsedSeconds,
+      durationSeconds: finalSeconds,
       billableMinutes: billableMins,
       totalChargeInr: totalCharge,
-      customerRemainingBalanceInr: settlement?.newCustomerBalanceInr || Math.max(0, walletBalanceInr - totalCharge),
-      astrologerEarningInr: settlement?.newAstrologerBalanceInr || totalCharge * 0.8,
+      customerRemainingBalanceInr: settlement?.newCustomerBalanceInr ?? newRemainingBal,
+      astrologerEarningInr: settlement?.newAstrologerBalanceInr ?? totalCharge * 0.8,
     });
 
     setCompletedModalOpen(true);
