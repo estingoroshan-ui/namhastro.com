@@ -45,6 +45,11 @@ DirectoryIndex index.html index.php
   RewriteCond %{DOCUMENT_ROOT}/$1/$2.html -f
   RewriteRule ^([^/]+)/([^/]+)/?$ $1/$2.html [L]
 
+  # 6b. Dynamic store product fallback (renders client-side product by URL slug if not pre-rendered)
+  RewriteCond %{DOCUMENT_ROOT}/store/$1.html !-f
+  RewriteCond %{DOCUMENT_ROOT}/store/5-mukhi-nepali-rudraksha-mala.html -f
+  RewriteRule ^store/([^/]+)/?$ store/5-mukhi-nepali-rudraksha-mala.html [L]
+
   # 7. Directory index matching (if directory contains index.html)
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteCond %{REQUEST_FILENAME}/index.html -f
