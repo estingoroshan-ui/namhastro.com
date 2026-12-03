@@ -1378,6 +1378,209 @@ if (strpos($path, 'store/orders') === 0) {
 }
 
 // -------------------------------------------------------------
+// 8c. Astro Store Product Reviews (store/reviews)
+// -------------------------------------------------------------
+if (strpos($path, 'store/reviews') === 0) {
+    $reviewsFile = $dataDir . '/store_reviews.json';
+    $defaultReviews = [
+        [
+            'id' => 'rev_101',
+            'productId' => 'prod-01',
+            'productName' => 'Original 5 Mukhi Nepali Rudraksha Mala (108+1 Beads)',
+            'orderNumber' => 'NA-ORD-20261125-1042',
+            'userId' => 'usr_ananya',
+            'reviewerName' => 'Ananya Sharma',
+            'rating' => 5,
+            'title' => 'Genuine Nepal beads & peaceful energy',
+            'reviewText' => 'Received with X-ray lab certificate and proper silver capping. Wearing it during morning japa feels very calming and authentic.',
+            'isVerifiedPurchase' => true,
+            'createdAt' => '2026-11-26T10:15:00+05:30'
+        ],
+        [
+            'id' => 'rev_102',
+            'productId' => 'prod-01',
+            'productName' => 'Original 5 Mukhi Nepali Rudraksha Mala (108+1 Beads)',
+            'orderNumber' => 'NA-ORD-20261127-2291',
+            'userId' => 'usr_vikram',
+            'reviewerName' => 'Vikramaditya Joshi',
+            'rating' => 5,
+            'title' => 'Best quality Rudraksha mala online',
+            'reviewText' => 'Beads are uniform, heavy, and well-knotted. Packaging was sacred and delivery arrived on time via Delhivery.',
+            'isVerifiedPurchase' => true,
+            'createdAt' => '2026-11-28T16:40:00+05:30'
+        ],
+        [
+            'id' => 'rev_103',
+            'productId' => 'prod-02',
+            'productName' => 'Natural Yellow Sapphire (Pukhraj) 5.25 Carat - Ceylon Untreated',
+            'orderNumber' => 'NA-ORD-20261124-8831',
+            'userId' => 'usr_rajesh',
+            'reviewerName' => 'Rajeshwari Iyer',
+            'rating' => 5,
+            'title' => 'Eye-clean Ceylon Pukhraj with Govt Lab Report',
+            'reviewText' => 'Consulted Namh Astro astrologer before ordering. The clarity and golden lustre are remarkable, and the IGI/GTL certificate matched online.',
+            'isVerifiedPurchase' => true,
+            'createdAt' => '2026-11-25T14:20:00+05:30'
+        ],
+        [
+            'id' => 'rev_104',
+            'productId' => 'prod-03',
+            'productName' => '24K Gold Plated Sampurna Sri Yantra Sacred Copper Plate (6x6 inch)',
+            'orderNumber' => 'NA-ORD-20261123-4410',
+            'userId' => 'usr_meera',
+            'reviewerName' => 'Meera Kulkarni',
+            'rating' => 5,
+            'title' => 'Heavy copper base and crisp geometry',
+            'reviewText' => 'Placed it in our home puja mandir on Friday. The finish is divine and the prana pratishtha instructions included were very helpful.',
+            'isVerifiedPurchase' => true,
+            'createdAt' => '2026-11-24T09:10:00+05:30'
+        ],
+        [
+            'id' => 'rev_105',
+            'productId' => 'prod-04',
+            'productName' => 'Natural 7 Chakra Healing Crystal Energy Bracelet',
+            'orderNumber' => 'NA-ORD-20261122-7712',
+            'userId' => 'usr_rohit',
+            'reviewerName' => 'Rohit Malhotra',
+            'rating' => 5,
+            'title' => 'Natural stones, great fit',
+            'reviewText' => 'Cool to the touch and clearly genuine semi-precious beads. Elastic is strong and comfortable for daily wear.',
+            'isVerifiedPurchase' => true,
+            'createdAt' => '2026-11-23T19:05:00+05:30'
+        ]
+    ];
+    $reviews = loadJson($reviewsFile, $defaultReviews);
+
+    if ($method === 'POST') {
+        $userId = resolveUserId($body, $dataDir);
+        $users = loadJson($dataDir . '/users.json', []);
+        $userRecord = $users[$userId] ?? null;
+
+        $productId = trim(strval($body['productId'] ?? ''));
+        $productName = trim(strval($body['productName'] ?? 'Astro Store Product'));
+        $orderId = trim(strval($body['orderId'] ?? ''));
+        $orderNumber = trim(strval($body['orderNumber'] ?? ''));
+        $rating = max(1, min(5, intval($body['rating'] ?? 5)));
+        $title = trim(strval($body['title'] ?? ''));
+        $reviewText = trim(strval($body['reviewText'] ?? ($body['comment'] ?? '')));
+        $reviewerName = trim(strval($body['reviewerName'] ?? ''));
+
+        if (!$reviewerName) {
+            $reviewerName = !empty($userRecord['fullName']) ? $userRecord['fullName'] : 'Verified Devotee';
+        }
+
+        if (!$productId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'productId is required']);
+            exit();
+        }
+
+        $now = date('c');
+        $updatedExisting = false;
+        $savedReview = null;
+
+        foreach ($reviews as &$rev) {
+            $sameProduct = strval($rev['productId'] ?? '') === $productId;
+            $sameOrder = $orderNumber !== '' && strval($rev['orderNumber'] ?? '') === $orderNumber;
+            $sameUser = strval($rev['userId'] ?? '') === $userId;
+            if ($sameProduct && ($sameOrder || ($orderNumber === '' && $sameUser))) {
+                $rev['rating'] = $rating;
+                $rev['title'] = $title;
+                $rev['reviewText'] = $reviewText;
+                $rev['reviewerName'] = $reviewerName;
+                $rev['updatedAt'] = $now;
+                $savedReview = $rev;
+                $updatedExisting = true;
+                break;
+            }
+        }
+        unset($rev);
+
+        if (!$updatedExisting) {
+            $savedReview = [
+                'id' => 'rev_' . bin2hex(random_bytes(4)),
+                'productId' => $productId,
+                'productName' => $productName,
+                'orderId' => $orderId,
+                'orderNumber' => $orderNumber,
+                'userId' => $userId,
+                'reviewerName' => $reviewerName,
+                'rating' => $rating,
+                'title' => $title,
+                'reviewText' => $reviewText,
+                'isVerifiedPurchase' => true,
+                'createdAt' => $now
+            ];
+            array_unshift($reviews, $savedReview);
+        }
+
+        saveJson($reviewsFile, $reviews);
+
+        // Update product aggregate rating/count in store_products.json if present
+        $productsFile = $dataDir . '/store_products.json';
+        $products = loadJson($productsFile, []);
+        if (!empty($products)) {
+            $prodReviews = array_values(array_filter($reviews, function ($r) use ($productId) {
+                return strval($r['productId'] ?? '') === $productId;
+            }));
+            $revCount = count($prodReviews);
+            $avgRating = $revCount > 0
+                ? round(array_sum(array_map(function ($r) { return intval($r['rating'] ?? 5); }, $prodReviews)) / $revCount, 2)
+                : 4.9;
+            foreach ($products as &$p) {
+                if (strval($p['id'] ?? '') === $productId) {
+                    $p['rating'] = $avgRating;
+                    $p['reviewsCount'] = max(intval($p['reviewsCount'] ?? 0), $revCount);
+                    break;
+                }
+            }
+            unset($p);
+            saveJson($productsFile, $products);
+        }
+
+        echo json_encode([
+            'success' => true,
+            'message' => $updatedExisting ? 'Your review has been updated!' : 'Thank you! Your rating & review have been published.',
+            'data' => $savedReview
+        ]);
+        exit();
+    }
+
+    // GET store/reviews
+    $filterProductId = trim(strval($_GET['productId'] ?? ''));
+    $filterOrderNumber = trim(strval($_GET['orderNumber'] ?? ''));
+    $filterUserId = trim(strval($_GET['userId'] ?? ''));
+
+    $filtered = array_values(array_filter($reviews, function ($r) use ($filterProductId, $filterOrderNumber, $filterUserId) {
+        if ($filterProductId !== '' && strval($r['productId'] ?? '') !== $filterProductId) return false;
+        if ($filterOrderNumber !== '' && strval($r['orderNumber'] ?? '') !== $filterOrderNumber) return false;
+        if ($filterUserId !== '' && strval($r['userId'] ?? '') !== $filterUserId) return false;
+        return true;
+    }));
+
+    $breakdown = ['5' => 0, '4' => 0, '3' => 0, '2' => 0, '1' => 0];
+    $sum = 0;
+    foreach ($filtered as $r) {
+        $rt = max(1, min(5, intval($r['rating'] ?? 5)));
+        $breakdown[strval($rt)]++;
+        $sum += $rt;
+    }
+    $totalCount = count($filtered);
+    $avg = $totalCount > 0 ? round($sum / $totalCount, 1) : 0;
+
+    echo json_encode([
+        'success' => true,
+        'data' => $filtered,
+        'summary' => [
+            'averageRating' => $avg,
+            'totalReviews' => $totalCount,
+            'breakdown' => $breakdown
+        ]
+    ]);
+    exit();
+}
+
+// -------------------------------------------------------------
 // 9. Puja Services & Bookings (puja/services, puja/bookings)
 // -------------------------------------------------------------
 if (strpos($path, 'puja/categories') === 0 && $method === 'GET') {

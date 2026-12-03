@@ -194,3 +194,109 @@ storeRouter.post("/orders/:id/return", requireAuth, async (req: Request, res: Re
     res.status(400).json({ success: false, error: err.message });
   }
 });
+
+// 11. List Product Reviews
+storeRouter.get("/reviews", async (req: Request, res: Response) => {
+  try {
+    const productId = req.query.productId as string | undefined;
+    const where: any = { isApproved: true };
+    if (productId) where.productId = productId;
+
+    const reviews = await prisma.productReview.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        customer: { select: { id: true, fullName: true } },
+        product: { select: { id: true, name: true } }
+      }
+    });
+
+    const mapped = reviews.map((r) => ({
+      id: r.id,
+      productId: r.productId,
+      productName: r.product?.name || "",
+      userId: r.customerId,
+      reviewerName: r.customer?.fullName || "Verified Devotee",
+      rating: r.rating,
+      reviewText: r.reviewText || "",
+      isVerifiedPurchase: r.isVerifiedPurchase,
+      createdAt: r.createdAt
+    }));
+
+    const breakdown: Record<string, number> = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+    let sum = 0;
+    for (const r of mapped) {
+      const k = String(Math.max(1, Math.min(5, r.rating)));
+      breakdown[k] = (breakdown[k] || 0) + 1;
+      sum += r.rating;
+    }
+
+    res.json({
+      success: true,
+      data: mapped,
+      summary: {
+        averageRating: mapped.length > 0 ? Number((sum / mapped.length).toFixed(1)) : 0,
+        totalReviews: mapped.length,
+        breakdown
+      }
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 12. Submit or Update Product Review
+storeRouter.post("/reviews", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.userId || (req as any).user.id;
+    const { productId, rating, title, reviewText } = req.body;
+    if (!productId) {
+      return res.status(400).json({ success: false, error: "PRODUCT_ID_REQUIRED" });
+    }
+    const cleanRating = Math.max(1, Math.min(5, Number(rating) || 5));
+    const combinedText = title ? `${title}\n${reviewText || ""}`.trim() : (reviewText || "");
+
+    const existing = await prisma.productReview.findFirst({
+      where: { productId, customerId: userId }
+    });
+
+    const hasPurchased = await prisma.storeOrderItem.findFirst({
+      where: { productId, order: { customerId: userId } }
+    });
+
+    const saved = existing
+      ? await prisma.productReview.update({
+          where: { id: existing.id },
+          data: { rating: cleanRating, reviewText: combinedText },
+          include: { customer: { select: { id: true, fullName: true } } }
+        })
+      : await prisma.productReview.create({
+          data: {
+            productId,
+            customerId: userId,
+            rating: cleanRating,
+            reviewText: combinedText,
+            isVerifiedPurchase: Boolean(hasPurchased),
+            isApproved: true
+          },
+          include: { customer: { select: { id: true, fullName: true } } }
+        });
+
+    res.status(201).json({
+      success: true,
+      message: existing ? "Your review has been updated!" : "Thank you! Your review has been published.",
+      data: {
+        id: saved.id,
+        productId: saved.productId,
+        userId: saved.customerId,
+        reviewerName: saved.customer?.fullName || "Verified Devotee",
+        rating: saved.rating,
+        reviewText: saved.reviewText || "",
+        isVerifiedPurchase: saved.isVerifiedPurchase,
+        createdAt: saved.createdAt
+      }
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});

@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Eye,
   Flame,
   Gift,
   HelpCircle,
@@ -19,9 +20,11 @@ import {
   ShieldAlert,
   ShoppingBag,
   Sparkles,
+  Star,
   Trash2,
   User,
   Wallet,
+  X,
 } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -82,6 +85,15 @@ export default function CustomerDashboardPage() {
   // Store orders state
   const [userOrders, setUserOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [storeReviewsMap, setStoreReviewsMap] = useState<Record<string, any>>({});
+  const [reviewModalTarget, setReviewModalTarget] = useState<{ order: any; item: any } | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewHover, setReviewHover] = useState(0);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewText, setReviewText] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
 
   // Puja bookings state
   const [pujaBookings, setPujaBookings] = useState<any[]>([]);
@@ -269,8 +281,142 @@ export default function CustomerDashboardPage() {
       }
     };
 
+    const loadStoreReviews = async () => {
+      const nextMap: Record<string, any> = {};
+      try {
+        const localRaw = typeof window !== "undefined" ? localStorage.getItem("namh_store_reviews") : null;
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((r: any) => {
+              const prodKey = String(r.productId || "");
+              const ordKey = r.orderNumber ? `${r.orderNumber}_${prodKey}` : prodKey;
+              if (prodKey) {
+                nextMap[ordKey] = r;
+                if (!nextMap[prodKey]) nextMap[prodKey] = r;
+              }
+            });
+          }
+        }
+      } catch {}
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/store/reviews`);
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data.data) ? data.data : [];
+          list.forEach((r: any) => {
+            const matchesCurrentUser =
+              (user?.id && String(r.userId) === String(user.id)) ||
+              (user?.fullName && r.reviewerName && String(r.reviewerName).toLowerCase() === String(user.fullName).toLowerCase());
+            if (matchesCurrentUser || r.orderNumber) {
+              const prodKey = String(r.productId || "");
+              const ordKey = r.orderNumber ? `${r.orderNumber}_${prodKey}` : prodKey;
+              if (prodKey && matchesCurrentUser) {
+                nextMap[ordKey] = r;
+                if (!nextMap[prodKey]) nextMap[prodKey] = r;
+              }
+            }
+          });
+        }
+      } catch {}
+
+      setStoreReviewsMap(nextMap);
+    };
+
     loadOrders();
-  }, [activeTab]);
+    loadStoreReviews();
+  }, [activeTab, user?.id, user?.fullName]);
+
+  const getItemReview = (orderNumber: string, item: any) => {
+    const pid = String(item?.productId || item?.id || item?.name || "");
+    return storeReviewsMap[`${orderNumber}_${pid}`] || storeReviewsMap[pid] || null;
+  };
+
+  const openRateReviewModal = (order: any, item: any) => {
+    const existing = getItemReview(order.orderNumber, item);
+    setReviewModalTarget({ order, item });
+    setReviewRating(existing?.rating || 5);
+    setReviewHover(0);
+    setReviewTitle(existing?.title || "");
+    setReviewText(existing?.reviewText || "");
+    setReviewFeedback(null);
+  };
+
+  const handleSubmitOrderReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewModalTarget) return;
+    const { order, item } = reviewModalTarget;
+    const productId = String(item.productId || item.id || item.name);
+    const reviewerName =
+      user?.fullName && !/^Devotee/i.test(user.fullName)
+        ? user.fullName
+        : order.shippingAddress?.fullName || "Verified Devotee";
+
+    setReviewSubmitting(true);
+    setReviewFeedback(null);
+
+    const payload = {
+      productId,
+      productName: item.name,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      userId: user?.id || "usr_namh_demo",
+      reviewerName,
+      rating: reviewRating,
+      title: reviewTitle.trim(),
+      reviewText: reviewText.trim(),
+    };
+
+    let savedRecord: any = {
+      ...payload,
+      id: `rev_local_${Date.now()}`,
+      isVerifiedPurchase: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/store/reviews`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.data) savedRecord = data.data;
+      }
+    } catch {}
+
+    // Persist locally as well so it works offline & updates UI immediately
+    try {
+      const existingRaw = localStorage.getItem("namh_store_reviews");
+      const list = existingRaw ? JSON.parse(existingRaw) : [];
+      const filtered = Array.isArray(list)
+        ? list.filter(
+            (r: any) =>
+              !(String(r.productId) === productId && (!r.orderNumber || r.orderNumber === order.orderNumber))
+          )
+        : [];
+      filtered.unshift(savedRecord);
+      localStorage.setItem("namh_store_reviews", JSON.stringify(filtered));
+    } catch {}
+
+    setStoreReviewsMap((prev) => ({
+      ...prev,
+      [`${order.orderNumber}_${productId}`]: savedRecord,
+      [productId]: savedRecord,
+    }));
+
+    setReviewSubmitting(false);
+    setReviewFeedback("Thank you! Your rating & review have been saved.");
+    setTimeout(() => {
+      setReviewModalTarget(null);
+      setReviewFeedback(null);
+    }, 900);
+  };
 
   const fetchBirthProfiles = async () => {
     setLoadingProfiles(true);
@@ -2033,58 +2179,412 @@ export default function CustomerDashboardPage() {
 
                           {/* Items List */}
                           <div style={{ display: "grid", gap: "0.6rem", marginBottom: "1rem" }}>
-                            {ord.items && ord.items.map((it: any, i: number) => (
-                              <div
-                                key={i}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "0.75rem",
-                                  padding: "0.5rem",
-                                  backgroundColor: "#FDFBF7",
-                                  borderRadius: "6px",
-                                }}
-                              >
-                                {it.coverImageUrl ? (
-                                  <img
-                                    src={it.coverImageUrl}
-                                    alt={it.name}
-                                    style={{ width: "42px", height: "42px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB" }}
-                                  />
-                                ) : (
-                                  <div style={{ width: "42px", height: "42px", backgroundColor: "#EDE9FE", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                    <ShoppingBag size={18} color="#7C3AED" />
+                            {ord.items && ord.items.map((it: any, i: number) => {
+                              const existingReview = getItemReview(ord.orderNumber, it);
+                              return (
+                                <div
+                                  key={i}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    flexWrap: "wrap",
+                                    gap: "0.75rem",
+                                    padding: "0.6rem 0.75rem",
+                                    backgroundColor: "#FDFBF7",
+                                    borderRadius: "8px",
+                                    border: "1px solid #F3ECE1",
+                                  }}
+                                >
+                                  {it.coverImageUrl ? (
+                                    <img
+                                      src={it.coverImageUrl}
+                                      alt={it.name}
+                                      style={{ width: "44px", height: "44px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB", flexShrink: 0 }}
+                                    />
+                                  ) : (
+                                    <div style={{ width: "44px", height: "44px", backgroundColor: "#EDE9FE", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                                      <ShoppingBag size={18} color="#7C3AED" />
+                                    </div>
+                                  )}
+                                  <div style={{ flex: 1, minWidth: "160px" }}>
+                                    <strong style={{ fontSize: "0.85rem", color: "var(--royal-purple)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                      {it.name}
+                                    </strong>
+                                    <span style={{ fontSize: "0.75rem", color: "#666" }}>
+                                      Qty: {it.quantity || 1} × ₹{(Number(it.priceInr) || 0).toLocaleString("en-IN")}
+                                    </span>
+                                    {existingReview && (
+                                      <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", marginTop: "0.2rem", fontSize: "0.73rem", color: "#B45309" }}>
+                                        <span style={{ display: "inline-flex", alignItems: "center", gap: "2px", fontWeight: 700 }}>
+                                          <Star size={12} fill="#F59E0B" color="#F59E0B" /> {existingReview.rating}/5
+                                        </span>
+                                        {existingReview.reviewText && (
+                                          <span style={{ color: "#666", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "240px" }}>
+                                            “{existingReview.reviewText}”
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <strong style={{ fontSize: "0.85rem", color: "var(--royal-purple)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    {it.name}
-                                  </strong>
-                                  <span style={{ fontSize: "0.75rem", color: "#666" }}>
-                                    Qty: {it.quantity || 1} × ₹{(Number(it.priceInr) || 0).toLocaleString("en-IN")}
-                                  </span>
+                                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginLeft: "auto" }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => openRateReviewModal(ord, it)}
+                                      className="btn btn-sm"
+                                      style={{
+                                        backgroundColor: existingReview ? "#FEF3C7" : "#F5F0FF",
+                                        color: existingReview ? "#92400E" : "var(--royal-purple)",
+                                        border: existingReview ? "1px solid #FCD34D" : "1px solid rgba(91, 33, 182, 0.22)",
+                                        fontSize: "0.75rem",
+                                        fontWeight: 600,
+                                        padding: "0.35rem 0.65rem",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "0.3rem",
+                                      }}
+                                    >
+                                      <Star size={12} fill={existingReview ? "#F59E0B" : "none"} color={existingReview ? "#D97706" : "currentColor"} />
+                                      {existingReview ? "Edit Review" : "Rate & Review"}
+                                    </button>
+                                    <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--royal-purple)", minWidth: "70px", textAlign: "right" }}>
+                                      ₹{((Number(it.priceInr) || 0) * (Number(it.quantity) || 1)).toLocaleString("en-IN")}
+                                    </div>
+                                  </div>
                                 </div>
-                                <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--royal-purple)" }}>
-                                  ₹{((Number(it.priceInr) || 0) * (Number(it.quantity) || 1)).toLocaleString("en-IN")}
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
 
-                          {/* Order Footer: Address & Total */}
+                          {/* Order Footer: Address, Actions & Total */}
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #F0EAE1" }}>
                             <div style={{ fontSize: "0.78rem", color: "#666", maxWidth: "340px" }}>
                               <strong>Delivery To:</strong> {ord.shippingAddress?.fullName || "Tarun Dhiman"}, {ord.shippingAddress?.addressLine1 || "Civil Lines"}, {ord.shippingAddress?.city || "Haridwar"} - {ord.shippingAddress?.pincode || "249401"} ({ord.shippingAddress?.phone || "+91 63986 98916"})
                             </div>
-                            <div style={{ textAlign: "right" }}>
-                              <span style={{ fontSize: "0.75rem", color: "#888" }}>Total Amount Paid:</span>
-                              <div style={{ fontSize: "1.15rem", fontWeight: 700, color: "#16A34A" }}>
-                                ₹{(Number(ord.totalInr) || 3500).toLocaleString("en-IN")}
+                            <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginLeft: "auto" }}>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrder(ord)}
+                                className="btn btn-outline btn-sm"
+                                style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.78rem" }}
+                              >
+                                <Eye size={14} /> View Order Details
+                              </button>
+                              <div style={{ textAlign: "right" }}>
+                                <span style={{ fontSize: "0.75rem", color: "#888" }}>Total Amount Paid:</span>
+                                <div style={{ fontSize: "1.15rem", fontWeight: 700, color: "#16A34A" }}>
+                                  ₹{(Number(ord.totalInr) || 3500).toLocaleString("en-IN")}
+                                </div>
                               </div>
                             </div>
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Order Details Modal */}
+                  {selectedOrder && (
+                    <div
+                      style={{
+                        position: "fixed",
+                        inset: 0,
+                        backgroundColor: "rgba(17, 7, 29, 0.65)",
+                        zIndex: 9998,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "1rem",
+                      }}
+                      onClick={() => setSelectedOrder(null)}
+                    >
+                      <div
+                        style={{
+                          backgroundColor: "#FFFFFF",
+                          borderRadius: "14px",
+                          maxWidth: "640px",
+                          width: "100%",
+                          maxHeight: "88vh",
+                          overflowY: "auto",
+                          padding: "1.5rem",
+                          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1px solid #F0EAE1", paddingBottom: "0.85rem", marginBottom: "1rem" }}>
+                          <div>
+                            <span style={{ fontSize: "0.72rem", color: "var(--ink-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                              Order Details
+                            </span>
+                            <h3 className="serif-heading" style={{ fontSize: "1.3rem", color: "var(--royal-purple)", margin: "0.15rem 0 0" }}>
+                              {selectedOrder.orderNumber}
+                            </h3>
+                            <span style={{ fontSize: "0.76rem", color: "#666" }}>
+                              Placed on {selectedOrder.createdAt ? new Date(selectedOrder.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Recently"}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(null)}
+                            style={{ background: "#F3F4F6", border: "none", borderRadius: "9999px", width: "32px", height: "32px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                            aria-label="Close order details"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+
+                        {/* Status & Shipping */}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.85rem", marginBottom: "1.1rem" }}>
+                          <div style={{ backgroundColor: "#F9FAFB", padding: "0.85rem", borderRadius: "8px", border: "1px solid #E5E7EB" }}>
+                            <div style={{ fontSize: "0.72rem", color: "#6B7280", textTransform: "uppercase", marginBottom: "0.25rem" }}>Order &amp; Tracking</div>
+                            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#059669" }}>✓ {selectedOrder.status || "CONFIRMED"}</div>
+                            <div style={{ fontSize: "0.78rem", color: "#374151", marginTop: "0.25rem" }}>
+                              Courier: <strong>{selectedOrder.courier || "Delhivery Express"}</strong>
+                            </div>
+                            <div style={{ fontSize: "0.78rem", color: "#374151" }}>
+                              AWB: <strong>{selectedOrder.awbNumber || "DLV9948201994"}</strong>
+                            </div>
+                            <div style={{ fontSize: "0.78rem", color: "#374151", marginTop: "0.25rem" }}>
+                              Payment: <strong>{selectedOrder.paymentMethod || "WALLET"}</strong>
+                            </div>
+                          </div>
+
+                          <div style={{ backgroundColor: "#F9FAFB", padding: "0.85rem", borderRadius: "8px", border: "1px solid #E5E7EB" }}>
+                            <div style={{ fontSize: "0.72rem", color: "#6B7280", textTransform: "uppercase", marginBottom: "0.25rem" }}>Shipping Address</div>
+                            <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#111827" }}>
+                              {selectedOrder.shippingAddress?.fullName || "Tarun Dhiman"}
+                            </div>
+                            <div style={{ fontSize: "0.78rem", color: "#4B5563", marginTop: "0.2rem", lineHeight: 1.4 }}>
+                              {selectedOrder.shippingAddress?.addressLine1 || "Civil Lines"}
+                              {selectedOrder.shippingAddress?.addressLine2 ? `, ${selectedOrder.shippingAddress.addressLine2}` : ""}
+                              <br />
+                              {selectedOrder.shippingAddress?.city || "Haridwar"}, {selectedOrder.shippingAddress?.state || "Uttarakhand"} - {selectedOrder.shippingAddress?.pincode || "249401"}
+                              <br />
+                              Phone: {selectedOrder.shippingAddress?.phone || "+91 63986 98916"}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Items & Review Status */}
+                        <div style={{ marginBottom: "1rem" }}>
+                          <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--royal-purple)", marginBottom: "0.5rem" }}>
+                            Ordered Items ({selectedOrder.items?.length || 0})
+                          </div>
+                          <div style={{ display: "grid", gap: "0.65rem" }}>
+                            {(selectedOrder.items || []).map((it: any, idx: number) => {
+                              const rev = getItemReview(selectedOrder.orderNumber, it);
+                              return (
+                                <div key={idx} style={{ padding: "0.75rem", backgroundColor: "#FDFBF7", borderRadius: "8px", border: "1px solid #F0EAE1" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                                    {it.coverImageUrl ? (
+                                      <img src={it.coverImageUrl} alt={it.name} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "6px" }} />
+                                    ) : (
+                                      <div style={{ width: "48px", height: "48px", backgroundColor: "#EDE9FE", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                        <ShoppingBag size={18} color="#7C3AED" />
+                                      </div>
+                                    )}
+                                    <div style={{ flex: 1 }}>
+                                      <strong style={{ fontSize: "0.88rem", color: "var(--royal-purple)", display: "block" }}>{it.name}</strong>
+                                      <span style={{ fontSize: "0.76rem", color: "#666" }}>
+                                        Qty: {it.quantity || 1} × ₹{(Number(it.priceInr) || 0).toLocaleString("en-IN")}
+                                      </span>
+                                    </div>
+                                    <div style={{ fontWeight: 700, color: "var(--royal-purple)" }}>
+                                      ₹{((Number(it.priceInr) || 0) * (Number(it.quantity) || 1)).toLocaleString("en-IN")}
+                                    </div>
+                                  </div>
+
+                                  <div style={{ marginTop: "0.6rem", paddingTop: "0.55rem", borderTop: "1px dashed #E5DFD3", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                                    {rev ? (
+                                      <div style={{ fontSize: "0.78rem", color: "#374151", flex: 1 }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontWeight: 700, color: "#B45309" }}>
+                                          {[1, 2, 3, 4, 5].map((s) => (
+                                            <Star key={s} size={13} fill={s <= rev.rating ? "#F59E0B" : "none"} color={s <= rev.rating ? "#F59E0B" : "#D1D5DB"} />
+                                          ))}
+                                          <span style={{ marginLeft: "0.25rem" }}>Your Review</span>
+                                        </div>
+                                        {rev.title && <div style={{ fontWeight: 600, marginTop: "0.15rem" }}>{rev.title}</div>}
+                                        {rev.reviewText && <div style={{ color: "#4B5563", marginTop: "0.1rem" }}>{rev.reviewText}</div>}
+                                      </div>
+                                    ) : (
+                                      <span style={{ fontSize: "0.76rem", color: "#6B7280" }}>Not rated yet — share your experience!</span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => openRateReviewModal(selectedOrder, it)}
+                                      className="btn btn-sm"
+                                      style={{
+                                        backgroundColor: rev ? "#FEF3C7" : "var(--royal-purple)",
+                                        color: rev ? "#92400E" : "#FFFFFF",
+                                        border: rev ? "1px solid #FCD34D" : "none",
+                                        fontSize: "0.75rem",
+                                        fontWeight: 600,
+                                        padding: "0.35rem 0.7rem",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "0.3rem",
+                                      }}
+                                    >
+                                      <Star size={12} fill={rev ? "#F59E0B" : "none"} />
+                                      {rev ? "Edit Review" : "Rate & Review"}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Price Summary */}
+                        <div style={{ backgroundColor: "#F9FAFB", padding: "0.85rem 1rem", borderRadius: "8px", border: "1px solid #E5E7EB", fontSize: "0.82rem" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem", color: "#4B5563" }}>
+                            <span>Subtotal</span>
+                            <span>₹{(Number(selectedOrder.subtotalInr) || Number(selectedOrder.totalInr) || 0).toLocaleString("en-IN")}</span>
+                          </div>
+                          {Number(selectedOrder.taxAmountInr) > 0 && (
+                            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem", color: "#4B5563" }}>
+                              <span>GST / Taxes</span>
+                              <span>₹{Number(selectedOrder.taxAmountInr).toLocaleString("en-IN")}</span>
+                            </div>
+                          )}
+                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem", color: "#4B5563" }}>
+                            <span>Shipping</span>
+                            <span>{Number(selectedOrder.shippingAmountInr) > 0 ? `₹${Number(selectedOrder.shippingAmountInr).toLocaleString("en-IN")}` : "FREE"}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "0.4rem", borderTop: "1px solid #E5E7EB", fontWeight: 700, fontSize: "0.95rem", color: "#16A34A" }}>
+                            <span>Total Paid</span>
+                            <span>₹{(Number(selectedOrder.totalInr) || 0).toLocaleString("en-IN")}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Rate & Review Modal */}
+                  {reviewModalTarget && (
+                    <div
+                      style={{
+                        position: "fixed",
+                        inset: 0,
+                        backgroundColor: "rgba(17, 7, 29, 0.72)",
+                        zIndex: 9999,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "1rem",
+                      }}
+                      onClick={() => setReviewModalTarget(null)}
+                    >
+                      <div
+                        style={{
+                          backgroundColor: "#FFFFFF",
+                          borderRadius: "14px",
+                          maxWidth: "480px",
+                          width: "100%",
+                          padding: "1.5rem",
+                          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.3)",
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.85rem" }}>
+                          <h3 className="serif-heading" style={{ fontSize: "1.25rem", color: "var(--royal-purple)", margin: 0 }}>
+                            Rate &amp; Review Product
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setReviewModalTarget(null)}
+                            style={{ background: "#F3F4F6", border: "none", borderRadius: "9999px", width: "30px", height: "30px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                            aria-label="Close review modal"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.65rem", backgroundColor: "#FDFBF7", borderRadius: "8px", border: "1px solid #F0EAE1", marginBottom: "1rem" }}>
+                          {reviewModalTarget.item.coverImageUrl && (
+                            <img src={reviewModalTarget.item.coverImageUrl} alt={reviewModalTarget.item.name} style={{ width: "42px", height: "42px", objectFit: "cover", borderRadius: "6px" }} />
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--royal-purple)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {reviewModalTarget.item.name}
+                            </div>
+                            <div style={{ fontSize: "0.74rem", color: "#666" }}>
+                              Order #{reviewModalTarget.order.orderNumber}
+                            </div>
+                          </div>
+                        </div>
+
+                        <form onSubmit={handleSubmitOrderReview} style={{ display: "grid", gap: "0.9rem" }}>
+                          <div>
+                            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#374151", marginBottom: "0.35rem" }}>
+                              Your Rating
+                            </label>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                              {[1, 2, 3, 4, 5].map((star) => {
+                                const active = star <= (reviewHover || reviewRating);
+                                return (
+                                  <button
+                                    key={star}
+                                    type="button"
+                                    onMouseEnter={() => setReviewHover(star)}
+                                    onMouseLeave={() => setReviewHover(0)}
+                                    onClick={() => setReviewRating(star)}
+                                    style={{ background: "none", border: "none", padding: "0.15rem", cursor: "pointer" }}
+                                    aria-label={`Rate ${star} stars`}
+                                  >
+                                    <Star size={28} fill={active ? "#F59E0B" : "none"} color={active ? "#F59E0B" : "#D1D5DB"} />
+                                  </button>
+                                );
+                              })}
+                              <span style={{ marginLeft: "0.4rem", fontSize: "0.82rem", fontWeight: 700, color: "#B45309" }}>
+                                {["", "Poor", "Fair", "Good", "Very Good", "Excellent"][reviewHover || reviewRating]}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#374151", marginBottom: "0.3rem" }}>
+                              Review Headline (optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={reviewTitle}
+                              onChange={(e) => setReviewTitle(e.target.value)}
+                              placeholder="e.g., Authentic beads & great packaging"
+                              maxLength={100}
+                              style={{ width: "100%", padding: "0.55rem 0.75rem", borderRadius: "8px", border: "1px solid #D1D5DB", fontSize: "0.85rem" }}
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "#374151", marginBottom: "0.3rem" }}>
+                              Your Review
+                            </label>
+                            <textarea
+                              value={reviewText}
+                              onChange={(e) => setReviewText(e.target.value)}
+                              placeholder="Share your experience with quality, authenticity, and delivery..."
+                              rows={4}
+                              required
+                              style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #D1D5DB", fontSize: "0.85rem", resize: "vertical" }}
+                            />
+                          </div>
+
+                          {reviewFeedback && (
+                            <div style={{ padding: "0.55rem 0.75rem", borderRadius: "8px", backgroundColor: "#ECFDF5", color: "#065F46", fontSize: "0.82rem", fontWeight: 600 }}>
+                              {reviewFeedback}
+                            </div>
+                          )}
+
+                          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+                            <button type="button" onClick={() => setReviewModalTarget(null)} className="btn btn-outline btn-sm">
+                              Cancel
+                            </button>
+                            <button type="submit" disabled={reviewSubmitting} className="btn btn-purple btn-sm">
+                              {reviewSubmitting ? "Submitting..." : "Submit Review"}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
                     </div>
                   )}
                 </div>
