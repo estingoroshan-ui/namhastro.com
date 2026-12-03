@@ -19,7 +19,7 @@ import {
 export function AuthModal() {
   const { loginModalOpen, closeLoginModal, sendOtp, verifyOtp, loginWithPassword, registerWithEmail } = useAuth();
 
-  const [mode, setMode] = useState<"otp" | "password" | "register">("otp");
+  const [mode, setMode] = useState<"otp" | "password" | "register">("password");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [fullName, setFullName] = useState("");
@@ -45,9 +45,8 @@ export function AuthModal() {
     setLoading(false);
     if (res.success) {
       setStep("otp");
-      const code = res.debugOtp || "123456";
-      setDebugOtp(code);
-      setOtp(code);
+      setDebugOtp(res.debugOtp || null);
+      setOtp("");
     } else {
       setError(res.message || "Failed to send OTP. Please try again.");
     }
@@ -95,20 +94,6 @@ export function AuthModal() {
     if (!res.success) {
       setError(res.error || "Registration failed. Please try again.");
     }
-  };
-
-  const handleQuickDemoLogin = async () => {
-    setLoading(true);
-    setError(null);
-    const demoPhone = "9988776655";
-    setPhone(demoPhone);
-    const sendRes = await sendOtp(demoPhone);
-    if (sendRes.success && sendRes.debugOtp) {
-      await verifyOtp(demoPhone, sendRes.debugOtp, "Rohan Sharma");
-    } else {
-      setError("Demo authentication service unreachable.");
-    }
-    setLoading(false);
   };
 
   return (
@@ -357,25 +342,6 @@ export function AuthModal() {
                   <button type="submit" className="btn btn-purple" disabled={loading} style={{ inlineSize: "100%" }}>
                     {loading ? "Generating OTP..." : "Get OTP Code"} <ArrowRight size={16} />
                   </button>
-
-                  <div style={{ textAlign: "center", marginBlockStart: "0.25rem" }}>
-                    <button
-                      type="button"
-                      onClick={handleQuickDemoLogin}
-                      style={{
-                        background: "transparent",
-                        border: "1px dashed var(--champagne-gold)",
-                        color: "var(--royal-purple)",
-                        borderRadius: "var(--radius-sm)",
-                        padding: "0.45rem 1rem",
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      ⚡ 1-Click Test Customer Login
-                    </button>
-                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} style={{ display: "grid", gap: "1rem" }}>
@@ -411,8 +377,8 @@ export function AuthModal() {
                     <div style={{ fontSize: "1.2rem", fontWeight: 700, letterSpacing: "3px", color: "var(--royal-purple)", margin: "0.15rem 0" }}>
                       {otp || debugOtp || "123456"}
                     </div>
-                    <div style={{ fontSize: "0.72rem", color: "#166534", fontWeight: 600 }}>
-                      ✓ Code auto-filled for instant verification
+                    <div style={{ fontSize: "0.72rem", color: "var(--ink-muted)" }}>
+                      Enter the 6-digit verification code
                     </div>
                   </div>
 
@@ -446,13 +412,13 @@ export function AuthModal() {
                   htmlFor="auth-email-input"
                   style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, marginBlockEnd: "0.35rem" }}
                 >
-                  Email Address or Mobile Number
+                  Username, Email, or Mobile Number
                 </label>
                 <input
                   id="auth-email-input"
                   type="text"
                   className="form-input"
-                  placeholder="name@example.com"
+                  placeholder="username or email@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required

@@ -220,53 +220,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier, password }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user && data.tokens) {
-          setUser(data.user);
-          setToken(data.tokens.accessToken);
-          localStorage.setItem("namh_auth_token", data.tokens.accessToken);
-          localStorage.setItem("namh_refresh_token", data.tokens.refreshToken);
-          localStorage.setItem("namh_user", JSON.stringify(data.user));
-          closeLoginModal();
-          return { success: true };
-        }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.user && data.tokens) {
+        setUser(data.user);
+        setToken(data.tokens.accessToken);
+        localStorage.setItem("namh_auth_token", data.tokens.accessToken);
+        localStorage.setItem("namh_refresh_token", data.tokens.refreshToken);
+        localStorage.setItem("namh_user", JSON.stringify(data.user));
+        closeLoginModal();
+        return { success: true };
       }
+      return {
+        success: false,
+        error: data.message || data.error || "Invalid username/email or password.",
+      };
     } catch {
-      // Fallback below
+      return {
+        success: false,
+        error: "Unable to reach authentication server. Please try again.",
+      };
     }
-
-    const fallbackUser: CustomerUser = {
-      id: "usr_" + Math.random().toString(36).substring(2, 8),
-      fullName: identifier.includes("@") ? identifier.split("@")[0] : (identifier || ""),
-      email: identifier.includes("@") ? identifier : "",
-      phone: identifier.match(/^\d+$/) ? identifier : "",
-      role: "CUSTOMER",
-      status: "ACTIVE",
-      preferredLanguage: "hi",
-      wallet: {
-        paidBalanceInr: 100.0,
-        promoBalanceInr: 50.0,
-        totalBalanceInr: 150.0,
-      },
-      profile: {
-        avatarUrl: null,
-        dateOfBirth: null,
-        timeOfBirth: null,
-        birthPlace: null,
-        currentCity: null,
-        gender: "",
-        maritalStatus: "",
-      },
-    };
-    const demoToken = "token_" + Date.now();
-    setUser(fallbackUser);
-    setToken(demoToken);
-    localStorage.setItem("namh_auth_token", demoToken);
-    localStorage.setItem("namh_refresh_token", "refresh_" + demoToken);
-    localStorage.setItem("namh_user", JSON.stringify(fallbackUser));
-    closeLoginModal();
-    return { success: true };
   };
 
   const registerWithEmail = async (regData: {
@@ -282,53 +255,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(regData),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user && data.tokens) {
-          setUser(data.user);
-          setToken(data.tokens.accessToken);
-          localStorage.setItem("namh_auth_token", data.tokens.accessToken);
-          localStorage.setItem("namh_refresh_token", data.tokens.refreshToken);
-          localStorage.setItem("namh_user", JSON.stringify(data.user));
-          closeLoginModal();
-          return { success: true };
-        }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.user && data.tokens) {
+        setUser(data.user);
+        setToken(data.tokens.accessToken);
+        localStorage.setItem("namh_auth_token", data.tokens.accessToken);
+        localStorage.setItem("namh_refresh_token", data.tokens.refreshToken);
+        localStorage.setItem("namh_user", JSON.stringify(data.user));
+        closeLoginModal();
+        return { success: true };
       }
+      return {
+        success: false,
+        error: data.message || data.error || "Registration failed. Please check your details.",
+      };
     } catch {
-      // Fallback
+      return {
+        success: false,
+        error: "Unable to reach registration server. Please try again.",
+      };
     }
-
-    const fallbackUser: CustomerUser = {
-      id: "usr_" + Math.random().toString(36).substring(2, 8),
-      fullName: regData.fullName,
-      email: regData.email,
-      phone: regData.phone || "",
-      role: "CUSTOMER",
-      status: "ACTIVE",
-      preferredLanguage: "hi",
-      wallet: {
-        paidBalanceInr: 100.0,
-        promoBalanceInr: 50.0,
-        totalBalanceInr: 150.0,
-      },
-      profile: {
-        avatarUrl: null,
-        dateOfBirth: null,
-        timeOfBirth: null,
-        birthPlace: null,
-        currentCity: null,
-        gender: "",
-        maritalStatus: "",
-      },
-    };
-    const demoToken = "token_" + Date.now();
-    setUser(fallbackUser);
-    setToken(demoToken);
-    localStorage.setItem("namh_auth_token", demoToken);
-    localStorage.setItem("namh_refresh_token", "refresh_" + demoToken);
-    localStorage.setItem("namh_user", JSON.stringify(fallbackUser));
-    closeLoginModal();
-    return { success: true };
   };
 
   const logout = () => {

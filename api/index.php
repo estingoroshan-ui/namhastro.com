@@ -148,6 +148,200 @@ function saveUserWalletState($userId, $state, $dataDir) {
 }
 
 // -------------------------------------------------------------
+// Helper: Ensure default test account exists in users.json
+// -------------------------------------------------------------
+function ensureTestUserExists($dataDir) {
+    $usersFile = $dataDir . '/users.json';
+    $users = loadJson($usersFile, []);
+    $testId = 'usr_test_namh';
+    if (!isset($users[$testId])) {
+        $users[$testId] = [
+            'id' => $testId,
+            'username' => 'testuser',
+            'fullName' => 'Test Devotee',
+            'phone' => '+919999999999',
+            'email' => 'testuser@namhastro.com',
+            'passwordHash' => password_hash('NamhTest@2026', PASSWORD_BCRYPT),
+            'role' => 'CUSTOMER',
+            'status' => 'ACTIVE',
+            'preferredLanguage' => 'en',
+            'wallet' => [
+                'paidBalanceInr' => 500.0,
+                'promoBalanceInr' => 50.0,
+                'totalBalanceInr' => 550.0
+            ],
+            'profile' => [
+                'avatarUrl' => null,
+                'dateOfBirth' => '',
+                'timeOfBirth' => '',
+                'birthPlace' => '',
+                'currentCity' => '',
+                'gender' => '',
+                'maritalStatus' => ''
+            ],
+            'createdAt' => date('c')
+        ];
+        saveJson($usersFile, $users);
+    }
+    return $users;
+}
+
+function sanitizeUserForClient($u) {
+    unset($u['passwordHash']);
+    return $u;
+}
+
+// -------------------------------------------------------------
+// 0a. Auth: Sign Up / Register (auth/register)
+// -------------------------------------------------------------
+if ($path === 'auth/register' && $method === 'POST') {
+    $fullName = trim(strval($body['fullName'] ?? ''));
+    $email = strtolower(trim(strval($body['email'] ?? '')));
+    $username = strtolower(trim(strval($body['username'] ?? ($email ? explode('@', $email)[0] : ''))));
+    $password = strval($body['password'] ?? '');
+    $phone = trim(strval($body['phone'] ?? ''));
+
+    if (!$fullName || !$email || strlen($password) < 6) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Full name, valid email, and password (min 6 characters) are required.'
+        ]);
+        exit();
+    }
+
+    $usersFile = $dataDir . '/users.json';
+    $users = ensureTestUserExists($dataDir);
+
+    foreach ($users as $existing) {
+        if (!empty($existing['email']) && strtolower($existing['email']) === $email) {
+            http_response_code(409);
+            echo json_encode([
+                'success' => false,
+                'message' => 'An account with this email already exists. Please Sign In.'
+            ]);
+            exit();
+        }
+    }
+
+    $userId = 'usr_' . bin2hex(random_bytes(5));
+    $newUser = [
+        'id' => $userId,
+        'username' => $username,
+        'fullName' => $fullName,
+        'phone' => $phone,
+        'email' => $email,
+        'passwordHash' => password_hash($password, PASSWORD_BCRYPT),
+        'role' => 'CUSTOMER',
+        'status' => 'ACTIVE',
+        'preferredLanguage' => 'en',
+        'wallet' => [
+            'paidBalanceInr' => 0.0,
+            'promoBalanceInr' => 50.0,
+            'totalBalanceInr' => 50.0
+        ],
+        'profile' => [
+            'avatarUrl' => null,
+            'dateOfBirth' => '',
+            'timeOfBirth' => '',
+            'birthPlace' => '',
+            'currentCity' => '',
+            'gender' => '',
+            'maritalStatus' => ''
+        ],
+        'createdAt' => date('c')
+    ];
+
+    $users[$userId] = $newUser;
+    saveJson($usersFile, $users);
+
+    $token = 'namh_token_' . bin2hex(random_bytes(16));
+    $tokensFile = $dataDir . '/tokens.json';
+    $tokens = loadJson($tokensFile, []);
+    $tokens[$token] = $userId;
+    saveJson($tokensFile, $tokens);
+
+    http_response_code(201);
+    echo json_encode([
+        'success' => true,
+        'tokens' => [
+            'accessToken' => $token,
+            'refreshToken' => 'namh_refresh_' . bin2hex(random_bytes(16))
+        ],
+        'user' => sanitizeUserForClient($newUser)
+    ]);
+    exit();
+}
+
+// -------------------------------------------------------------
+// 0b. Auth: Sign In with Username/Email & Password (auth/login)
+// -------------------------------------------------------------
+if ($path === 'auth/login' && $method === 'POST') {
+    $identifier = strtolower(trim(strval($body['identifier'] ?? ($body['email'] ?? ($body['username'] ?? '')))));
+    $password = strval($body['password'] ?? '');
+
+    if (!$identifier || !$password) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Username/email and password are required.'
+        ]);
+        exit();
+    }
+
+    $users = ensureTestUserExists($dataDir);
+    $matchedUser = null;
+    foreach ($users as $u) {
+        $uEmail = strtolower(trim(strval($u['email'] ?? '')));
+        $uUsername = strtolower(trim(strval($u['username'] ?? '')));
+        $uPhone = preg_replace('/\D/', '', strval($u['phone'] ?? ''));
+        $idDigits = preg_replace('/\D/', '', $identifier);
+
+        if (
+            ($uEmail !== '' && $uEmail === $identifier) ||
+            ($uUsername !== '' && $uUsername === $identifier) ||
+            ($idDigits !== '' && strlen($idDigits) >= 10 && $uPhone !== '' && substr($uPhone, -10) === substr($idDigits, -10))
+        ) {
+            $matchedUser = $u;
+            break;
+        }
+    }
+
+    if (!$matchedUser || empty($matchedUser['passwordHash']) || !password_verify($password, $matchedUser['passwordHash'])) {
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid username/email or password.'
+        ]);
+        exit();
+    }
+
+    $userId = $matchedUser['id'];
+    $token = 'namh_token_' . bin2hex(random_bytes(16));
+    $tokensFile = $dataDir . '/tokens.json';
+    $tokens = loadJson($tokensFile, []);
+    $tokens[$token] = $userId;
+    saveJson($tokensFile, $tokens);
+
+    $walletState = loadUserWalletState($userId, $dataDir);
+    $matchedUser['wallet'] = [
+        'paidBalanceInr' => floatval($walletState['wallet']['paidBalanceInr']),
+        'promoBalanceInr' => floatval($walletState['wallet']['promoBalanceInr']),
+        'totalBalanceInr' => floatval($walletState['wallet']['totalBalanceInr']),
+    ];
+
+    echo json_encode([
+        'success' => true,
+        'tokens' => [
+            'accessToken' => $token,
+            'refreshToken' => 'namh_refresh_' . bin2hex(random_bytes(16))
+        ],
+        'user' => sanitizeUserForClient($matchedUser)
+    ]);
+    exit();
+}
+
+// -------------------------------------------------------------
 // 1. Auth: Send OTP
 // -------------------------------------------------------------
 if ($path === 'auth/otp/send' && $method === 'POST') {
@@ -256,19 +450,18 @@ if ($path === 'auth/me' && $method === 'GET') {
         ];
         echo json_encode([
             'success' => true,
-            'user' => $matchedUser
+            'user' => sanitizeUserForClient($matchedUser)
         ]);
         exit();
     }
 
+    http_response_code(401);
     echo json_encode([
-        'success' => true,
-        'user' => [
-            'id' => 'usr_namh_demo',
-            'fullName' => '',
-            'phone' => '+919988776655',
-            'email' => '',
-            'role' => 'CUSTOMER',
+        'success' => false,
+        'message' => 'Authentication required.'
+    ]);
+    exit();
+}
             'status' => 'ACTIVE',
             'preferredLanguage' => '',
             'wallet' => [

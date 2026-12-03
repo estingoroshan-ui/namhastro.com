@@ -13,7 +13,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { user, sendOtp, verifyOtp, loginWithPassword, registerWithEmail } = useAuth();
 
-  const [mode, setMode] = useState<"otp" | "password" | "register">("otp");
+  const [mode, setMode] = useState<"otp" | "password" | "register">("password");
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -112,21 +112,6 @@ export default function LoginPage() {
     } else {
       setError(res.error || "Registration failed. Please try again.");
     }
-  };
-
-  const handleQuickDemo = async () => {
-    setLoading(true);
-    setError(null);
-    const demoPhone = "9988776655";
-    setPhone(demoPhone);
-    const sendRes = await sendOtp(demoPhone);
-    if (sendRes.success && sendRes.debugOtp) {
-      const vRes = await verifyOtp(demoPhone, sendRes.debugOtp, "Rohan Sharma");
-      if (vRes.success) {
-        router.push("/account");
-      }
-    }
-    setLoading(false);
   };
 
   return (
@@ -328,13 +313,13 @@ export default function LoginPage() {
                 <form onSubmit={handlePasswordLogin} style={{ display: "grid", gap: "1rem" }}>
                   <div>
                     <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#351044", marginBottom: "0.3rem" }}>
-                      Email or Mobile Number
+                      Username, Email, or Mobile Number
                     </label>
                     <input
                       type="text"
                       required
                       className="form-input"
-                      placeholder="devotee@namhastro.com"
+                      placeholder="username or email@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                     />
@@ -417,21 +402,6 @@ export default function LoginPage() {
                   </button>
                 </form>
               )}
-
-              {/* Quick Demo Login Option */}
-              <div style={{ marginTop: "1.5rem", paddingTop: "1.25rem", borderTop: "1px solid rgba(0,0,0,0.08)", textAlign: "center" }}>
-                <span style={{ fontSize: "0.78rem", color: "#888", display: "block", marginBottom: "0.5rem" }}>
-                  Instant Verification for Testing:
-                </span>
-                <button
-                  type="button"
-                  onClick={handleQuickDemo}
-                  className="btn btn-outline btn-sm"
-                  style={{ width: "100%", fontSize: "0.82rem" }}
-                >
-                  ⚡ One-Click Demo Devotee Login (+91 9988776655)
-                </button>
-              </div>
             </div>
           </div>
         </section>
