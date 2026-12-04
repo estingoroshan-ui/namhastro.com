@@ -83,7 +83,6 @@ export function SiteFooter() {
               <li><Link href="/account">Customer Devotee Dashboard</Link></li>
               <li><Link href="/account/wallet">My Wallet &amp; Recharge</Link></li>
               <li><Link href="/partner">Astrologer Partner Console</Link></li>
-              <li><Link href="/admin">Super Admin Workspace (36 Modules)</Link></li>
               <li><Link href="/about">About NAMH ASTRO</Link></li>
               <li><Link href="/contact">Contact Support &amp; Care</Link></li>
             </ul>

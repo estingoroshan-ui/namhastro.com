@@ -12,6 +12,9 @@ out/
 .env
 .env.local
 .env.*.local
+*.keystore
+*.jks
+keystore.properties
 
 # Private Uploads & Media
 storage/private/

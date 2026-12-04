@@ -4,10 +4,10 @@
   "webDir": "public",
   "server": {
     "url": "https://namhastro.com",
-    "cleartext": true
+    "cleartext": false
   },
   "android": {
-    "allowMixedContent": true,
+    "allowMixedContent": false,
     "backgroundColor": "#351044"
   }
 }

@@ -46,7 +46,6 @@ const SERVICE_NAV = [
   { label: "Astro Store", href: "/store", icon: ShoppingBag },
   { label: "Become an Astrologer", href: "/partner", icon: UserPlus },
   { label: "Customer Dashboard", href: "/account", icon: User },
-  { label: "Super Admin", href: "/admin", icon: ShieldCheck },
 ];
 
 export function SiteHeader() {
